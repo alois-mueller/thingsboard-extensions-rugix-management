@@ -583,7 +583,7 @@
             <div class="kv"><span>Data partition</span><b>{{ d.dataPartition || '—' }}</b></div>
             <div class="kv"><span>Active slot</span><b>{{ slotCount(d) }}</b></div>
             <div class="kv"><span>Components consistent</span>
-              <b>{{ d.componentsConsistent === undefined ? '—' : (d.componentsConsistent ? 'yes' : 'no') }}</b></div>
+              <b [class.good]="d.componentsConsistent === true" [class.bad]="d.componentsConsistent === false">{{ d.componentsConsistent === undefined ? '—' : (d.componentsConsistent ? 'yes' : 'no') }}</b></div>
           </div>
           </div>
           @if (d.bootGroups.length) {
