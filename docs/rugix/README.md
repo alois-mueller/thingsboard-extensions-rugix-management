@@ -104,7 +104,7 @@ checked by Rugix on the device. A bundle hash is deliberately not stored because
 
 Safety guards can be set in the widget settings (`security`): `requireHttps` (default `true`), `requireReason`
 (default `false`), `bulkConfirmThreshold` (default `5`) and `changeAttribute` (default `rugix.lastChange`). Factory reset
-asks for the device name, a firmware older than the running one needs an extra confirmation. CRA / IEC 62443 mapping:
+asks for the device name. CRA / IEC 62443 mapping:
 [COMPLIANCE.md](COMPLIANCE.md).
 - **Device data is untrusted.** Attributes and telemetry (channel, components, job events, …) come from the devices and are only rendered as text; the channel attribute accepts plain names only and is looked up on own properties of the channel map.
 - **Bundle URLs:** only `http(s)` URLs are accepted. The dialogs warn about plain `http` and about credentials or SAS tokens (`sig=` …) inside the URL, and the Updates list shows the URL without its query string. Everything stored in ThingsBoard (OTA package, widget settings) and sent in an RPC is visible to users with access and ends up in the audit log, so do not put tokens there – let a reverse proxy or the gateway add them.
