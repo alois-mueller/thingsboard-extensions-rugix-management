@@ -500,7 +500,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     if (rest) { this.overviewOs.push({key: 'other', label: 'Other', value: rest, color: OFF}); }
     this.overviewFirmware = [
       {key: 'current', label: 'Current', value: fw.current, color: OK},
-      {key: 'differs', label: 'Version differs', value: fw.differs, color: WARN},
+      {key: 'differs', label: 'Update available', value: fw.differs, color: WARN},
       {key: 'unknown', label: 'No target', value: fw.unknown, color: OFF}
     ];
     this.overviewJobs = [
@@ -934,7 +934,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   }
   hashParts = hashParts;
 
-  /** Online devices whose version differs from their channel target, grouped by target version. */
+  /** Online devices whose update available from their channel target, grouped by target version. */
   get outdatedGroups(): { target: string; channels: string; devices: RugixDevice[] }[] {
     const map = new Map<string, RugixDevice[]>();
     for (const d of this.devices) {

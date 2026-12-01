@@ -53,16 +53,18 @@
     }
     </ng-template>
 
-    @if (fixedMode) {
-      <div class="rugix-fixed">
-        <mat-icon>system_update_alt</mat-icon>
-        <span class="fixed-text"><b>Firmware:</b> {{ fixedLabel }}</span>
-        @if (!useCustomUrl && selectedPackage && isTarget(selectedPackage)) { <span class="rugix-target-tag">channel target</span> }
+    @if (isSystem) {
+      <div class="rugix-transition version" [class.change]="fromLabel !== toLabel">
+        <span class="caption">Edge OS</span>
+        <span class="slot" [matTooltip]="fromTooltip" matTooltipPosition="above">{{ fromLabel }}</span>
+        <svg class="tr-arrow" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="slot">{{ toLabel }}</span>
       </div>
-    } @else {
-      <ng-container *ngTemplateOutlet="pkgSelect"></ng-container>
     }
     @if (targetNote; as n) { <div [class]="n.warn ? 'rugix-note' : 'rugix-note ok'">{{ n.text }}</div> }
+    @if (!fixedMode) {
+      <ng-container *ngTemplateOutlet="pkgSelect"></ng-container>
+    }
     @if (urlProblem.error) { <div class="rugix-error">{{ urlProblem.error }}</div> }
     @if (urlProblem.warn) { <div class="rugix-note">{{ urlProblem.warn }}</div> }
     <button type="button" class="rugix-advanced-toggle" (click)="advancedOpen = !advancedOpen" [attr.aria-expanded]="advancedOpen">
@@ -131,12 +133,6 @@
       </div>
     }
 
-    @if (downgraded.length) {
-      <div class="rugix-note">
-        <b>Downgrade.</b> {{ downgradeText }}
-        <mat-checkbox (change)="blurSoon()" [(ngModel)]="downgradeAck" name="downgradeAck" [disabled]="installing">I want to install an older version.</mat-checkbox>
-      </div>
-    }
     <div class="rugix-labeled">
       <div class="lbl">Reason / ticket id{{ reasonRequired ? '' : ' (optional)' }}</div>
       <mat-form-field appearance="outline" class="rugix-field" subscriptSizing="dynamic">

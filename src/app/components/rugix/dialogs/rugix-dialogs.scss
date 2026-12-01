@@ -113,7 +113,14 @@
       border: 1px solid rgba(0, 0, 0, .2); background: #fff;
       font: 500 20px/28px 'Roboto Mono', monospace;
     }
-    .tr-arrow { color: rgba(0, 0, 0, .54); }
+    .tr-arrow { color: rgba(0, 0, 0, .54); flex: none; }
+    &.version .slot { font-size: 15px; line-height: 24px; min-width: 0; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &.version .caption { flex: 1 1 auto; min-width: 0; }
+    @media (max-width: 480px) {
+      &.version { flex-wrap: wrap; justify-content: center; }
+      &.version .caption { flex: 1 0 100%; }
+      &.version .slot { flex: 1 1 0; max-width: none; font-size: 13px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+    }
     &.change .tr-arrow { color: #ef6c00; }
     &.change .slot:last-of-type { border-color: #ef6c00; color: #ef6c00; }
   }

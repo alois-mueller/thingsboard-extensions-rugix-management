@@ -118,7 +118,7 @@
       }
     </div>
     <div class="rugix-table-wrap" tabindex="0">
-      <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged when their version differs from the channel target (older or newer).
+      <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged when their update available from the channel target (older or newer).
         @if (canEditChannels) {
           @if (chSource === 'tenant') { Stored as tenant attribute <code>{{ settings.channelsAttribute }}</code>. } @else { Not saved yet, showing the widget settings – save to store the channels as tenant attribute <code>{{ settings.channelsAttribute }}</code>. }
         } @else {
@@ -126,7 +126,7 @@
         }
       </p>
       <table class="rugix-table channels-table">
-        <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Version differs</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Update available</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           @for (c of chDraft; track c.name) {
             <tr class="static-row">
@@ -233,7 +233,7 @@
             <mat-icon>upgrade</mat-icon><span class="lbl">Upgrade {{ outdatedGroups[0].devices.length }} to {{ outdatedGroups[0].target }}</span>
           </button>
         } @else {
-          <button mat-flat-button color="primary" type="button" class="upg-outdated" matTooltip="Update devices whose version differs from the channel target" [matMenuTriggerFor]="outdatedMenu">
+          <button mat-flat-button color="primary" type="button" class="upg-outdated" matTooltip="Update devices whose update available from the channel target" [matMenuTriggerFor]="outdatedMenu">
             <mat-icon>upgrade</mat-icon><span class="lbl">Update to channel target</span>
           </button>
           <mat-menu #outdatedMenu="matMenu">
@@ -277,7 +277,7 @@
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'warning'" tabindex="0" [class.on]="healthFilter === 'warning'" (click)="toggleHealth('warning')" (keydown.enter)="toggleHealth('warning')" (keydown.space)="$event.preventDefault(); toggleHealth('warning')"><span class="dot warn"></span>Warning · {{ fleetSummary.warning }}</span>
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'error'" tabindex="0" [class.on]="healthFilter === 'error'" (click)="toggleHealth('error')" (keydown.enter)="toggleHealth('error')" (keydown.space)="$event.preventDefault(); toggleHealth('error')"><span class="dot err"></span>Error · {{ fleetSummary.error }}</span>
     <span class="fchip-sep" aria-hidden="true"></span>
-    <span class="fchip" role="button" [attr.aria-pressed]="firmwareFilter" tabindex="0" [class.on]="firmwareFilter" (click)="toggleFirmware()" (keydown.enter)="toggleFirmware()" (keydown.space)="$event.preventDefault(); toggleFirmware()"><mat-icon class="fw-chip">upgrade</mat-icon>Version differs · {{ fleetSummary.outdated }}</span>
+    <span class="fchip" role="button" [attr.aria-pressed]="firmwareFilter" tabindex="0" [class.on]="firmwareFilter" (click)="toggleFirmware()" (keydown.enter)="toggleFirmware()" (keydown.space)="$event.preventDefault(); toggleFirmware()"><mat-icon class="fw-chip">upgrade</mat-icon>Update available · {{ fleetSummary.outdated }}</span>
     @if (filtersActive) {
       <button mat-button type="button" class="fclear" (click)="clearFilters()">Clear</button>
     }
@@ -314,7 +314,7 @@
                     <span class="name-text" [matTooltip]="d.label ? d.label + ' (' + d.name + ')' : d.name" matTooltipShowDelay="300" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.label || d.name }}</span>
                     @if (d.commitPending) { <mat-icon class="warn-icon commit-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Commit pending – running a non-default system. Commit to keep it, otherwise the device falls back on next boot.">warning</mat-icon> }
                     @if (d.insecure) { <mat-icon class="warn-icon insecure-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Rugix Ctrl security bypasses enabled (development only)">warning</mat-icon> }
-                    @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Version differs: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">upgrade</mat-icon> }
+                    @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">upgrade</mat-icon> }
                   </div>
                   @if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }
                   @if (isJobActive(d)) {
@@ -558,7 +558,7 @@
             <div class="tab-body grid tight">
               <div class="kv"><span>Edge OS</span><b>{{ d.hardware.osVersion || '—' }}</b></div>
               <div class="kv"><span>Channel target</span>
-                <b [class.good]="d.firmware === 'current'" [class.warn]="d.firmware === 'differs'">{{ d.target || 'not configured' }}@if (d.firmware === 'differs') { · version differs } @else if (d.firmware === 'current') { · up to date }</b>
+                <b [class.good]="d.firmware === 'current'" [class.warn]="d.firmware === 'differs'">{{ d.target || 'not configured' }}@if (d.firmware === 'differs') { · update available } @else if (d.firmware === 'current') { · up to date }</b>
               </div>
               <div class="kv"><span>Rugix Ctrl</span><b>{{ d.hardware.rugixCtrl || '—' }}</b></div>
               <div class="kv"><span>Rugix Admin</span><b>{{ d.adminVersion || '—' }}</b></div>

@@ -23,7 +23,6 @@ Dates (CRA): reporting of actively exploited vulnerabilities applies since 2026-
 | No secrets in the widget | I (3), (4) | SR 4.1 | No tokens are stored or sent; URLs with credentials are warned about and the query is hidden in the UI |
 | Transport integrity / confidentiality of updates | I (3) | SR 3.1, SR 4.1 | `security.requireHttps` (default **on**) rejects plain http bundle URLs in the install and package dialogs |
 | Update integrity | I (2)(c) | SR 3.4 | Signature check is done by Rugix on the device; the widget can pass an expected bundle hash and never offers to skip verification unless the daemon itself allows it |
-| Protection against unintended downgrade | I (2)(d) | SR 3.4 | A package older than the running firmware needs an extra confirmation |
 | Prevent misuse / mass errors | I (2)(f) | SR 7.1, SR 7.2 | Factory reset needs the device name typed; installs on more than `security.bulkConfirmThreshold` devices (default 5) need the number typed; every action has a confirmation |
 | Traceability | I (2)(j) | SR 2.8, SR 2.12 | Optional or required (`security.requireReason`) reason / ticket id; the widget writes `rugix.lastChange` (action, user, time, reason) as device attribute; ThingsBoard keeps its own audit log |
 | Authorization | I (2)(b) | SR 2.1 | `access.*` only hides buttons. Enforcement is ThingsBoard's job (roles, RPC permissions) |
