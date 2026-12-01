@@ -467,7 +467,7 @@
                 [matTooltip]="'Release channel: ' + channelOf(d)" matTooltipPosition="above">
           <mat-icon>alt_route</mat-icon>Release channel
         </button>
-        <button mat-flat-button type="button" class="btn-config" [class.on]="d.autoCommit" [disabled]="autoCommitBusy || !allowed('power')" (click)="openAutoCommitDialog(d)"
+        <button mat-flat-button type="button" [color]="d.autoCommit ? 'primary' : undefined" [class.caution]="!d.autoCommit" [disabled]="autoCommitBusy || !allowed('power')" (click)="openAutoCommitDialog(d)"
                 [matTooltip]="'Auto-commit is ' + (d.autoCommit ? 'on' : 'off')" matTooltipPosition="above">
           <mat-icon>{{ d.autoCommit ? 'toggle_on' : 'toggle_off' }}</mat-icon>{{ d.autoCommit ? 'Disable auto-commit' : 'Enable auto-commit' }}
         </button>

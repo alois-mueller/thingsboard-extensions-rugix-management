@@ -167,11 +167,6 @@
     background-color: #3949ab; color: #fff;
     &:disabled { background-color: rgba(0, 0, 0, .12); color: rgba(0, 0, 0, .38); }
   }
-  // auto-commit switched on: the button (Disable auto-commit) gets another color than the one that enables it
-  .btn-config.on.mat-mdc-unelevated-button {
-    --mdc-filled-button-container-color: #6a1b9a; --mat-button-filled-container-color: #6a1b9a; --mat-filled-button-container-color: #6a1b9a;
-    background-color: #6a1b9a;
-  }
   // space below the last card so the overview can be scrolled a bit further
   .details-end { flex: none; height: 72px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
