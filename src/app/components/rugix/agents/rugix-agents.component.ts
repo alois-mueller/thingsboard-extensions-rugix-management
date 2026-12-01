@@ -627,7 +627,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   jobIcon(kind: string): string {
     switch (kind) {
-      case 'system-update': return 'arrow_circle_down';
+      case 'system-update': return 'download_for_offline';
       case 'app-install': return 'apps';
       case 'app-action': return 'tune';
       default: return 'settings';

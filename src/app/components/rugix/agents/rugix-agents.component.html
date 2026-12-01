@@ -8,7 +8,7 @@
     <button type="button" class="view-tab" [class.active]="view === 'overview'" [attr.aria-current]="view === 'overview' ? 'page' : null" (click)="setView('overview')"><mat-icon>space_dashboard</mat-icon>Overview</button>
     <button type="button" class="view-tab" [class.active]="view === 'devices'" [attr.aria-current]="view === 'devices' ? 'page' : null" (click)="setView('devices')"><mat-icon>developer_board</mat-icon>Devices<span class="count">{{ devices.length }}</span></button>
     <button type="button" class="view-tab" [class.active]="view === 'jobs'" [attr.aria-current]="view === 'jobs' ? 'page' : null" (click)="setView('jobs')"><mat-icon>work_history</mat-icon>Jobs@if (runningJobs) { <span class="count run">{{ runningJobs }}</span> }</button>
-    <button type="button" class="view-tab" [class.active]="view === 'updates'" [attr.aria-current]="view === 'updates' ? 'page' : null" (click)="setView('updates')"><mat-icon>arrow_circle_down</mat-icon>Updates</button>
+    <button type="button" class="view-tab" [class.active]="view === 'updates'" [attr.aria-current]="view === 'updates' ? 'page' : null" (click)="setView('updates')"><mat-icon>download_for_offline</mat-icon>Updates</button>
     <button type="button" class="view-tab" [class.active]="view === 'apps'" [attr.aria-current]="view === 'apps' ? 'page' : null" (click)="setView('apps')"><mat-icon>apps</mat-icon>Apps</button>
     <button type="button" class="view-tab" [class.active]="view === 'channels'" [attr.aria-current]="view === 'channels' ? 'page' : null" (click)="setView('channels')"><mat-icon>alt_route</mat-icon>Channels</button>
   </div>
@@ -230,15 +230,15 @@
       @if (allowed('install') && outdatedGroups.length) {
         @if (outdatedGroups.length === 1) {
           <button mat-flat-button color="primary" type="button" class="upg-outdated" [matTooltip]="'Upgrade ' + outdatedGroups[0].devices.length + ' ' + (outdatedGroups[0].devices.length === 1 ? 'device' : 'devices') + ' to ' + outdatedGroups[0].target" (click)="openInstall(outdatedGroups[0].devices, 'system')">
-            <mat-icon>arrow_circle_down</mat-icon><span class="lbl">Upgrade {{ outdatedGroups[0].devices.length }} to {{ outdatedGroups[0].target }}</span>
+            <mat-icon>download_for_offline</mat-icon><span class="lbl">Upgrade {{ outdatedGroups[0].devices.length }} to {{ outdatedGroups[0].target }}</span>
           </button>
         } @else {
           <button mat-flat-button color="primary" type="button" class="upg-outdated" matTooltip="Update devices whose update available from the channel target" [matMenuTriggerFor]="outdatedMenu">
-            <mat-icon>arrow_circle_down</mat-icon><span class="lbl">Update to channel target</span>
+            <mat-icon>download_for_offline</mat-icon><span class="lbl">Update to channel target</span>
           </button>
           <mat-menu #outdatedMenu="matMenu">
             @for (g of outdatedGroups; track g.target) {
-              <button mat-menu-item (click)="openInstall(g.devices, 'system')"><mat-icon>arrow_circle_down</mat-icon>{{ g.devices.length }} {{ g.devices.length === 1 ? 'device' : 'devices' }} to {{ g.target }} ({{ g.channels }})</button>
+              <button mat-menu-item (click)="openInstall(g.devices, 'system')"><mat-icon>download_for_offline</mat-icon>{{ g.devices.length }} {{ g.devices.length === 1 ? 'device' : 'devices' }} to {{ g.target }} ({{ g.channels }})</button>
             }
           </mat-menu>
         }
@@ -258,7 +258,7 @@
       <span class="rugix-title">{{ checked.size }} selected</span>
       <span class="flex-1"></span>
       <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" (click)="openInstall(checkedOnline, 'system')">
-        <mat-icon>arrow_circle_down</mat-icon><span class="lbl">Upgrade Firmware</span>
+        <mat-icon>download_for_offline</mat-icon><span class="lbl">Upgrade Firmware</span>
       </button>
       <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" (click)="openInstall(checkedOnline, 'app')">
         <mat-icon>apps</mat-icon><span class="lbl">Install App</span>
@@ -277,7 +277,7 @@
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'warning'" tabindex="0" [class.on]="healthFilter === 'warning'" (click)="toggleHealth('warning')" (keydown.enter)="toggleHealth('warning')" (keydown.space)="$event.preventDefault(); toggleHealth('warning')"><span class="dot warn"></span>Warning · {{ fleetSummary.warning }}</span>
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'error'" tabindex="0" [class.on]="healthFilter === 'error'" (click)="toggleHealth('error')" (keydown.enter)="toggleHealth('error')" (keydown.space)="$event.preventDefault(); toggleHealth('error')"><span class="dot err"></span>Error · {{ fleetSummary.error }}</span>
     <span class="fchip-sep" aria-hidden="true"></span>
-    <span class="fchip" role="button" [attr.aria-pressed]="firmwareFilter" tabindex="0" [class.on]="firmwareFilter" (click)="toggleFirmware()" (keydown.enter)="toggleFirmware()" (keydown.space)="$event.preventDefault(); toggleFirmware()"><mat-icon class="fw-chip">arrow_circle_down</mat-icon>Update available · {{ fleetSummary.outdated }}</span>
+    <span class="fchip" role="button" [attr.aria-pressed]="firmwareFilter" tabindex="0" [class.on]="firmwareFilter" (click)="toggleFirmware()" (keydown.enter)="toggleFirmware()" (keydown.space)="$event.preventDefault(); toggleFirmware()"><mat-icon class="fw-chip">download_for_offline</mat-icon>Update available · {{ fleetSummary.outdated }}</span>
     @if (filtersActive) {
       <button mat-button type="button" class="fclear" (click)="clearFilters()">Clear</button>
     }
@@ -314,7 +314,7 @@
                     <span class="name-text" [matTooltip]="d.label ? d.label + ' (' + d.name + ')' : d.name" matTooltipShowDelay="300" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.label || d.name }}</span>
                     @if (d.commitPending) { <mat-icon class="warn-icon commit-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Commit pending – running a non-default system. Commit to keep it, otherwise the device falls back on next boot.">warning</mat-icon> }
                     @if (d.insecure) { <mat-icon class="warn-icon insecure-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Rugix Ctrl security bypasses enabled (development only)">warning</mat-icon> }
-                    @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">arrow_circle_down</mat-icon> }
+                    @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">download_for_offline</mat-icon> }
                   </div>
                   @if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }
                   @if (isJobActive(d)) {
@@ -352,7 +352,7 @@
                 <mat-spinner diameter="20"></mat-spinner>
               } @else {
                 <span class="qa-inline">
-                  <button mat-icon-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')" matTooltip="Upgrade Firmware" aria-label="Upgrade Firmware"><mat-icon>arrow_circle_down</mat-icon></button>
+                  <button mat-icon-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')" matTooltip="Upgrade Firmware" aria-label="Upgrade Firmware"><mat-icon>download_for_offline</mat-icon></button>
                   <button mat-icon-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'app')" matTooltip="Install App" aria-label="Install App"><mat-icon>apps</mat-icon></button>
                   @for (a of tableActions; track a.action) {
                     <button mat-icon-button [disabled]="blocked(d, kindOf(a), featureOf(a))" (click)="runSystemAction(a, d)" [matTooltip]="a.label" [attr.aria-label]="a.label"><mat-icon [class.caution-icon]="a.caution">{{ a.icon }}</mat-icon></button>
@@ -361,7 +361,7 @@
                 <span class="qa-menu">
                   <button mat-icon-button [matMenuTriggerFor]="rowMenu" aria-label="Actions"><mat-icon>more_vert</mat-icon></button>
                   <mat-menu #rowMenu="matMenu">
-                    <button mat-menu-item [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')"><mat-icon>arrow_circle_down</mat-icon>Upgrade Firmware</button>
+                    <button mat-menu-item [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')"><mat-icon>download_for_offline</mat-icon>Upgrade Firmware</button>
                     <button mat-menu-item [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'app')"><mat-icon>apps</mat-icon>Install App</button>
                     @for (a of tableActions; track a.action) {
                       <button mat-menu-item [disabled]="blocked(d, kindOf(a), featureOf(a))" (click)="runSystemAction(a, d)"><mat-icon [class.caution-icon]="a.caution">{{ a.icon }}</mat-icon>{{ a.label }}</button>
@@ -455,7 +455,7 @@
       </mat-toolbar>
       <div class="details-buttons">
         <button mat-flat-button color="primary" [disabled]="blocked(d, 'install') || busy.has(d.id)" (click)="openInstall([d], 'system')">
-          <mat-icon>arrow_circle_down</mat-icon>Upgrade Firmware
+          <mat-icon>download_for_offline</mat-icon>Upgrade Firmware
         </button>
         @for (a of systemActions; track a.action) {
           <button mat-flat-button [color]="a.warn ? 'warn' : (a.caution ? undefined : 'primary')" [class.caution]="a.caution"
