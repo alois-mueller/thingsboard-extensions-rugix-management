@@ -248,7 +248,10 @@ export interface RugixHardwareInfo {
   vendor?: string;
   model?: string;
   boardVersion?: string;
+  /** `hardware.revpi.serial` (digits of the serial number). */
   serial?: string;
+  /** `hardware.revpi.id`: product with revision, e.g. PR100011R01. */
+  productId?: string;
   cpuModule?: string;
   osVersion?: string;
   rugixCtrl?: string;

@@ -316,7 +316,8 @@
                     @if (d.insecure) { <mat-icon class="warn-icon insecure-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Rugix Ctrl security bypasses enabled (development only)">warning</mat-icon> }
                     @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">download_for_offline</mat-icon> }
                   </div>
-                  @if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }
+                  @if (d.hardware.serial) { <div class="sub dev-name serial" [class.has-job]="isJobActive(d)">{{ revpiSerial(d.hardware.serial) }}</div> }
+                  @else if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }
                   @if (isJobActive(d)) {
                     <div class="sub job-active"><span class="spin"></span>@if (d.job.progress !== null) {{{ d.job.progress | number:'1.0-0' }} % · }{{ jt(d.job.title, d.job.kind) || 'Job running' }}</div>
                   }
@@ -539,7 +540,12 @@
             <div class="group-title">Hardware</div>
             <div class="tab-body grid tight">
               <div class="kv"><span>Model</span><b>{{ d.hardware.model || '—' }}</b></div>
-              <div class="kv"><span>Serial number</span><b>{{ d.hardware.serial || '—' }}</b></div>
+              <div class="kv"><span>Serial number</span>
+                @if (d.hardware.serial) {
+                  <b class="idrow"><span class="mono">{{ revpiSerial(d.hardware.serial) }}</span>
+                    <button mat-icon-button type="button" class="copy-btn" aria-label="Copy serial number" matTooltip="Copy" (click)="copy(revpiSerial(d.hardware.serial))"><mat-icon>{{ copied === revpiSerial(d.hardware.serial) ? 'check' : 'content_copy' }}</mat-icon></button></b>
+                } @else { <b>—</b> }
+              </div>
               <div class="kv"><span>Vendor</span><b>{{ d.hardware.vendor || '—' }}</b></div>
               <div class="kv"><span>Board version</span><b>{{ d.hardware.boardVersion || '—' }}</b></div>
               <div class="kv"><span>CPU module</span><b>{{ d.hardware.cpuModule || '—' }}</b></div>

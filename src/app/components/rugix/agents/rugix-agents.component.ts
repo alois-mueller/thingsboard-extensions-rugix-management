@@ -26,7 +26,7 @@ import {
 } from '../models/rugix.models';
 import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState } from '../models/rugix.models';
 import { RugixDonutSegment } from '../charts/rugix-donut.component';
-import { splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
+import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
 import { REVPI_ICON, RUGIX_LOGO } from '../models/rugix-icons';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 import {
@@ -779,6 +779,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   componentFilter = '';
   readonly formatBytes = formatBytes;
   readonly appStatusLabel = appStatusLabel;
+  readonly revpiSerial = revpiSerial;
   readonly appStatusMessage = appStatusMessage;
   readonly jt = jobLabel;
 
@@ -1368,7 +1369,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       && (!this.healthFilter || d.health === this.healthFilter)
       && (!this.firmwareFilter || d.firmware === 'differs'));
     const list = q ? base.filter(d =>
-      [d.name, d.label, d.hardware.osVersion, d.hardware.model, d.hardware.serial, d.bootFlow, this.channelOf(d), d.activeGroup, d.defaultGroup,
+      [d.name, d.label, d.hardware.osVersion, d.hardware.model, d.hardware.serial, revpiSerial(d.hardware.serial), d.hardware.productId, d.bootFlow, this.channelOf(d), d.activeGroup, d.defaultGroup,
         d.stateStatus, d.apiVersion, d.channel, d.job?.status, d.job?.title, d.active ? 'online' : 'offline']
         .some(v => (v || '').toLowerCase().includes(q))) : base;
     const dir = this.sortDir === 'asc' ? 1 : -1;

@@ -148,7 +148,8 @@ export function deriveHardware(list: RugixComponent[]): RugixHardwareInfo {
     vendor: val('hardware.revpi.vendor'),
     model: val('hardware.revpi.model'),
     boardVersion: ver('hardware.revpi.version'),
-    serial: val('hardware.revpi.id'),
+    serial: val('hardware.revpi.serial'),
+    productId: val('hardware.revpi.id'),
     cpuModule: val('hardware.rpi.model'),
     osVersion: byId('system.edge-os')?.version,
     rugixCtrl: ver('rugix.ctrl'),
@@ -553,6 +554,12 @@ export function compareVersions(a: string | undefined, b: string | undefined): n
     }
   }
   return 0;
+}
+
+/** Serial number as printed on a Revolution Pi (`RevPi1234567`): the capability holds the digits only. */
+export function revpiSerial(serial: string | undefined): string {
+  const v = (serial ?? '').toString().trim();
+  return v ? (/^revpi/i.test(v) ? v : 'RevPi' + v) : '';
 }
 
 /** Version text without a leading `v` and case, for the equality check. */
