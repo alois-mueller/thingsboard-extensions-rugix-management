@@ -463,21 +463,14 @@
             <mat-icon>{{ a.icon }}</mat-icon>{{ a.label }}
           </button>
         }
-      </div>
-      <div class="details-options">
-        <div class="opt">
-          <span class="opt-label" id="opt-channel">Release channel</span>
-          <span class="channel-pick" role="group" aria-labelledby="opt-channel">
-            @for (c of channelNames; track c) {
-              <button type="button" class="ch-opt" [class.on]="channelOf(d) === c" [attr.aria-pressed]="channelOf(d) === c" [disabled]="channelSaving || !allowed('install')" (click)="setChannel(d, c)">{{ c }}</button>
-            }
-          </span>
-        </div>
-        <div class="opt">
-          <span class="opt-label" id="opt-autocommit">Auto-commit</span>
-          <mat-slide-toggle [checked]="!!d.autoCommit" [disabled]="autoCommitBusy || !allowed('power')" (change)="setAutoCommit(d, $event.checked, $event.source)" aria-labelledby="opt-autocommit"></mat-slide-toggle>
-          <span class="ac-text">{{ d.autoCommit ? 'on' : 'off' }}</span>
-        </div>
+        <button mat-flat-button type="button" class="btn-config" [disabled]="channelSaving || !allowed('install')" (click)="openChannelDialog(d)"
+                [matTooltip]="'Release channel: ' + channelOf(d)" matTooltipPosition="above">
+          <mat-icon>alt_route</mat-icon>Release channel
+        </button>
+        <button mat-flat-button type="button" class="btn-config" [disabled]="autoCommitBusy || !allowed('power')" (click)="openAutoCommitDialog(d)"
+                [matTooltip]="'Auto-commit is ' + (d.autoCommit ? 'on' : 'off')" matTooltipPosition="above">
+          <mat-icon>{{ d.autoCommit ? 'toggle_on' : 'toggle_off' }}</mat-icon>{{ d.autoCommit ? 'Disable auto-commit' : 'Enable auto-commit' }}
+        </button>
       </div>
 
       <div class="job-banner" [class.ok]="d.job?.status === 'succeeded'" [class.err]="d.job?.status === 'failed'" [class.idle]="!d.job || d.job.status === 'unknown'">

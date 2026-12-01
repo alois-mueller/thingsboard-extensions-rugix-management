@@ -25,11 +25,18 @@ export interface RugixConfirmDialogData {
   reason?: { required: boolean };
   /** Optional free text input shown when the checkbox is checked. `validate` returns an error text or null. */
   textWhenChecked?: { label: string; validate?: (value: string) => string | null };
+  /**
+   * Selection shown in the dialog (e.g. the release channel). The right side of `transition` follows the selection,
+   * `describe` returns the message for it. The confirm button stays disabled while the current value is selected.
+   */
+  choice?: { label: string; options: string[]; value: string; describe?: (value: string) => string };
   /** Red warning banner with the consequences listed. */
   danger?: { headline: string; items: string[] };
 }
 
 export interface RugixConfirmDialogResult {
+  /** Selected value when the dialog has a `choice`. */
+  choice?: string;
   checked: boolean;
   text: string;
   reason: string;
@@ -46,11 +53,13 @@ export class RugixConfirmDialogComponent {
   acknowledged = false;
   text = '';
   typed = '';
+  selected = '';
   reason = '';
 
   constructor(@Inject(MAT_DIALOG_DATA) public data: RugixConfirmDialogData,
               private dialogRef: MatDialogRef<RugixConfirmDialogComponent, RugixConfirmDialogResult>) {
     this.checked = !!data.checkbox?.checked;
+    this.selected = data.choice?.value || '';
   }
 
   /** Validation error of the optional text (only while the checkbox is checked). */
@@ -58,8 +67,17 @@ export class RugixConfirmDialogComponent {
     return this.checked && this.text.trim() ? (this.data.textWhenChecked?.validate?.(this.text.trim()) ?? null) : null;
   }
 
+  /** Right side of the transition: the selected choice or the fixed value. */
+  get transitionTo(): string {
+    return this.data.choice ? this.selected : (this.data.transition?.to || '');
+  }
+
+  get messageText(): string {
+    return this.data.choice?.describe ? this.data.choice.describe(this.selected) : this.data.message;
+  }
+
   get canConfirm(): boolean {
-    return !this.textError && (!this.data.acknowledge || this.acknowledged)
+    return (!this.data.choice || this.selected !== this.data.choice.value) && !this.textError && (!this.data.acknowledge || this.acknowledged)
       && (!this.data.typeToConfirm || this.typed.trim() === this.data.typeToConfirm)
       && (!this.data.reason?.required || !!this.reason.trim());
   }
@@ -68,7 +86,7 @@ export class RugixConfirmDialogComponent {
     if (!this.canConfirm) {
       return;
     }
-    this.dialogRef.close({checked: this.checked, text: this.text.trim(), reason: this.reason.trim()});
+    this.dialogRef.close({choice: this.data.choice ? this.selected : undefined, checked: this.checked, text: this.text.trim(), reason: this.reason.trim()});
   }
 
   /** A mouse click leaves the checkbox focused (round focus shadow stays on); drop the focus again. */

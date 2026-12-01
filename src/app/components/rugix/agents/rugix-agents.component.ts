@@ -1125,23 +1125,37 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return Object.keys(this.settings.channels);
   }
 
-  /** Switch the release channel of a device (server attribute) and re-evaluate its firmware state. */
-  setChannel(d: RugixDevice, channel: string): void {
-    if (!channel || channel === this.channelOf(d) || this.channelSaving || !this.allowed('install')) {
+  /** Ask for the new release channel of a device (server attribute) and re-evaluate its firmware state. */
+  openChannelDialog(d: RugixDevice): void {
+    if (this.channelSaving || !this.allowed('install') || !this.channelNames.length) {
       return;
     }
-    const from = this.channelOf(d), target = channelTarget(this.settings.channels, channel);
+    const from = this.channelOf(d);
+    const options = this.channelNames.includes(from) ? this.channelNames : [from, ...this.channelNames];
     this.dialog.open<RugixConfirmDialogComponent, RugixConfirmDialogData, RugixConfirmDialogResult>(
       RugixConfirmDialogComponent, {
         data: {
-          title: 'Switch release channel',
-          message: `"${d.label || d.name}" will follow the ${channel} channel${target ? ` (target ${target})` : ''} instead of ${from}. This does not install anything by itself.`,
-          confirmLabel: 'Switch channel', caution: true,
-          acknowledge: 'I understand that the firmware status of this device is evaluated against the new channel.',
-          transition: {from, to: channel, caption: 'Channel'}
+          title: 'Change release channel',
+          message: '',
+          confirmLabel: 'Change channel', caution: true,
+          choice: {
+            label: 'New release channel', options, value: from,
+            describe: channel => {
+              const target = channelTarget(this.settings.channels, channel);
+              return `"${d.label || d.name}" will follow the ${channel} channel${target ? ` (target ${target})` : ''} instead of ${from}. This does not install anything by itself.`;
+            }
+          },
+          reason: {required: this.settings.security.requireReason},
+          acknowledge: 'I understand that the update status of this device is evaluated against the new channel.',
+          transition: {from, to: from, caption: 'Channel'}
         },
         autoFocus: false, restoreFocus: true, maxWidth: '95vw'
-      }).afterClosed().subscribe(r => r && this.applyChannel(d, channel));
+      }).afterClosed().subscribe(r => {
+      if (r?.choice && r.choice !== from) {
+        this.record(d, 'setChannel', r.reason, r.choice);
+        this.applyChannel(d, r.choice);
+      }
+    });
   }
 
   private applyChannel(d: RugixDevice, channel: string): void {
@@ -1166,20 +1180,34 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   autoCommitBusy = false;
 
-  /** Switch the automatic commit of a device (a rule chain commits a new system after the device reconnected). */
-  setAutoCommit(d: RugixDevice, enabled: boolean, toggle?: { checked: boolean }): void {
-    // the switch already moved: put it back to the stored state when nothing is saved
-    const revert = () => { if (toggle) { toggle.checked = !!d.autoCommit; } this.cd.markForCheck(); };
+  /** Enable or disable the automatic commit of a device (a rule chain commits a new system after the device reconnected). */
+  openAutoCommitDialog(d: RugixDevice): void {
     if (this.autoCommitBusy || !this.allowed('power')) {
-      revert();
       return;
     }
-    const apply = (reason?: string) => {
+    const enabled = !d.autoCommit;
+    this.dialog.open<RugixConfirmDialogComponent, RugixConfirmDialogData, RugixConfirmDialogResult>(
+      RugixConfirmDialogComponent, {
+        data: {
+          title: enabled ? 'Enable auto-commit' : 'Disable auto-commit',
+          message: enabled
+            ? `"${d.label || d.name}" is committed automatically when it runs a different boot group than the default one after it reconnected. The previous system is then no longer the fallback.`
+            : `"${d.label || d.name}" is no longer committed automatically. A new system has to be committed by hand, otherwise the device falls back on the next reboot.`,
+          confirmLabel: enabled ? 'Enable auto-commit' : 'Disable auto-commit', caution: enabled,
+          reason: {required: this.settings.security.requireReason},
+          acknowledge: enabled ? 'I understand that a new system is committed without a manual check.' : 'I understand that a new system has to be committed by hand.',
+          transition: {from: enabled ? 'OFF' : 'ON', to: enabled ? 'ON' : 'OFF', caption: 'Auto-commit'}
+        },
+        autoFocus: false, restoreFocus: true, maxWidth: '95vw'
+      }).afterClosed().subscribe(r => {
+      if (!r) {
+        return;
+      }
       this.autoCommitBusy = true;
       this.rpc.setAutoCommit(this.settings, d, enabled).pipe(takeUntil(this.destroy$)).subscribe({
         next: () => {
           d.autoCommit = enabled;
-          this.record(d, enabled ? 'autoCommitOn' : 'autoCommitOff', reason);
+          this.record(d, enabled ? 'autoCommitOn' : 'autoCommitOff', r.reason);
           this.autoCommitBusy = false;
           this.cd.markForCheck();
           this.ctx.detectChanges();
@@ -1187,30 +1215,9 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         error: err => {
           this.autoCommitBusy = false;
           this.ctx.showErrorToast(`Could not change auto-commit: ${err?.message || err}`);
-          revert();
+          this.cd.markForCheck();
         }
       });
-    };
-    if (!enabled) {
-      apply();
-      return;
-    }
-    this.dialog.open<RugixConfirmDialogComponent, RugixConfirmDialogData, RugixConfirmDialogResult>(
-      RugixConfirmDialogComponent, {
-        data: {
-          title: 'Enable auto-commit',
-          message: `"${d.label || d.name}" is committed automatically when it runs a different boot group than the default one after it reconnected. The previous system is then no longer the fallback.`,
-          confirmLabel: 'Enable auto-commit', caution: true,
-          reason: {required: this.settings.security.requireReason},
-          acknowledge: 'I understand that a new system is committed without a manual check.'
-        },
-        autoFocus: false, restoreFocus: true, maxWidth: '95vw'
-      }).afterClosed().subscribe(r => {
-      if (r) {
-        apply(r.reason);
-      } else {
-        revert();
-      }
     });
   }
 

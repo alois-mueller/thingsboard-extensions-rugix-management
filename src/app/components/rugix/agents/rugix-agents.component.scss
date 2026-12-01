@@ -160,8 +160,15 @@
     &:disabled { background-color: rgba(0, 0, 0, .12); color: rgba(0, 0, 0, .38); }
   }
   .kv b.ac { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; }
+  // buttons that change the configuration of a device (release channel, auto-commit): own color next to the actions
+  .btn-config.mat-mdc-unelevated-button {
+    --mdc-filled-button-container-color: #3949ab; --mat-button-filled-container-color: #3949ab; --mat-filled-button-container-color: #3949ab;
+    --mdc-filled-button-label-text-color: #fff; --mat-button-filled-label-text-color: #fff; --mat-filled-button-label-text-color: #fff;
+    background-color: #3949ab; color: #fff;
+    &:disabled { background-color: rgba(0, 0, 0, .12); color: rgba(0, 0, 0, .38); }
+  }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  button:focus-visible, a:focus-visible, .fchip:focus-visible, .alert-row:focus-visible, .ch-opt:focus-visible { outline: 2px solid #305680; outline-offset: 2px; }
+  button:focus-visible, a:focus-visible, .fchip:focus-visible, .alert-row:focus-visible { outline: 2px solid #305680; outline-offset: 2px; }
   tr[tabindex]:focus-visible { outline: 2px solid #305680; outline-offset: -2px; }
   .rugix-table-wrap:focus-visible { outline: 2px solid #305680; outline-offset: -2px; }
   .channels-intro { margin: 0; padding: 0 24px 12px; font-size: 13px; line-height: 20px; color: rgba(0, 0, 0, .65); max-width: 900px; code { font-size: 12px; background: rgba(0, 0, 0, .06); padding: 0 4px; border-radius: 3px; } }
@@ -200,15 +207,6 @@
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }
-  .channel-pick { display: inline-flex; width: fit-content; border: 1px solid rgba(0, 0, 0, .2); border-radius: 6px; overflow: hidden; }
-  .ch-opt {
-    border: 0; background: transparent; padding: 2px 12px; min-height: 24px; font: inherit; font-size: 12px; font-weight: 500; color: rgba(0, 0, 0, .65); cursor: pointer;
-    & + & { border-left: 1px solid rgba(0, 0, 0, .2); }
-    &.on { background: rgba(var(--tb-primary-color, 48, 86, 128), .14); background: #e3ecf7; color: #1d4f91; }
-    &:disabled { cursor: default; opacity: .6; }
-    &:not(.on):not(:disabled):hover { background: rgba(0, 0, 0, .05); }
-  }
-
   .warn-icon.commit-icon { display: inline-block; color: #ef6c00; }
   .warn-icon.insecure-icon { display: inline-block; color: rgb(209, 39, 48); }
 
@@ -577,20 +575,6 @@
     border-bottom: 1px solid rgba(0, 0, 0, .12);
   }
 
-  // switches that belong to the top actions of a device (release channel, auto-commit)
-  .details-options {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 28px;
-    padding: 0 24px 14px;
-    border-bottom: 1px solid rgba(0, 0, 0, .12);
-    .opt { display: inline-flex; align-items: center; gap: 10px; }
-    .opt-label { font-size: 13px; color: rgba(0, 0, 0, .62); }
-    .ac-text { font-size: 13px; color: rgba(0, 0, 0, .75); margin-left: -2px; }
-  }
-  .details-buttons:has(+ .details-options) { border-bottom: 0; padding-bottom: 10px; }
-
   .banner ~ .tabbar-wrap, .job-banner ~ .tabbar-wrap { margin-top: 12px; }
 
   .tabbar-wrap {
@@ -933,8 +917,6 @@
   .details-toolbar { padding-left: 16px; }
   .details-buttons { padding: 12px 16px; }
   .details-buttons button { flex: 1 1 calc(50% - 8px); }
-  .details-options { padding: 0 16px 12px; gap: 10px 20px; }
-  .details-buttons:has(+ .details-options) { padding-bottom: 8px; }
   :host .banner { margin: 12px 16px 0; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
   :host .banner > span { flex: 1 1 calc(100% - 40px); min-width: 0; }
   :host .banner > button { margin-left: 36px; }
