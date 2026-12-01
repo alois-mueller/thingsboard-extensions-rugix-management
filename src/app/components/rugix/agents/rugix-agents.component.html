@@ -467,7 +467,7 @@
                 [matTooltip]="'Release channel: ' + channelOf(d)" matTooltipPosition="above">
           <mat-icon>alt_route</mat-icon>Release channel
         </button>
-        <button mat-flat-button type="button" class="btn-config" [disabled]="autoCommitBusy || !allowed('power')" (click)="openAutoCommitDialog(d)"
+        <button mat-flat-button type="button" class="btn-config" [class.on]="d.autoCommit" [disabled]="autoCommitBusy || !allowed('power')" (click)="openAutoCommitDialog(d)"
                 [matTooltip]="'Auto-commit is ' + (d.autoCommit ? 'on' : 'off')" matTooltipPosition="above">
           <mat-icon>{{ d.autoCommit ? 'toggle_on' : 'toggle_off' }}</mat-icon>{{ d.autoCommit ? 'Disable auto-commit' : 'Enable auto-commit' }}
         </button>
@@ -576,6 +576,7 @@
             <div class="kv"><span>Boot flow</span><b>{{ d.bootFlow || '—' }}</b></div>
             <div class="kv"><span>Active group</span><b>{{ d.activeGroup || '—' }}</b></div>
             <div class="kv"><span>Default group</span><b>{{ d.defaultGroup || '—' }}</b></div>
+            <div class="kv"><span>Auto-commit</span><b [class.good]="d.autoCommit">{{ d.autoCommit ? 'enabled' : 'disabled' }}</b></div>
             <div class="kv"><span>Boot groups</span><b>{{ d.bootGroups.join(', ') || '—' }}</b></div>
             <div class="kv"><span>State management</span><b [class.good]="d.stateStatus === 'active'" [class.bad]="d.stateStatus === 'error'">{{ d.stateStatus || '—' }}</b></div>
             @if (d.stateMessage && d.stateStatus === 'error') { <div class="kv"><span>State message</span><b class="bad">{{ d.stateMessage }}</b></div> }
@@ -614,6 +615,7 @@
               </div>
             </div>
           </div>
+          <div class="details-end" aria-hidden="true"></div>
         }
 
         @if (tabIndex === 1) {
