@@ -550,6 +550,7 @@
             <div class="group-title">Firmware</div>
             <div class="tab-body grid tight">
               <div class="kv"><span>Edge OS</span><b>{{ d.hardware.osVersion || '—' }}</b></div>
+              <div class="kv"><span>Release channel</span><b>{{ channelOf(d) || '—' }}</b></div>
               <div class="kv"><span>Channel target</span>
                 <b [class.good]="d.firmware === 'current'" [class.warn]="d.firmware === 'differs'">{{ d.target || 'not configured' }}@if (d.firmware === 'differs') { · update available } @else if (d.firmware === 'current') { · up to date }</b>
               </div>
