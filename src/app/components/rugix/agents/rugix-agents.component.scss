@@ -147,8 +147,6 @@
     ::ng-deep .mat-mdc-form-field-icon-suffix { padding-right: 4px; }
   }
 
-  .os-filter { width: 200px; ::ng-deep .mat-mdc-form-field-infix { min-height: 32px; padding-top: 4px; padding-bottom: 4px; } }
-
   .kv b.bad { color: rgb(209, 39, 48); }
   .kv b.good { color: rgb(25, 128, 56); }
   .kv b.warn { color: #b45309; }
@@ -160,8 +158,17 @@
     &:disabled { background-color: rgba(0, 0, 0, .12); color: rgba(0, 0, 0, .38); }
   }
   .kv b.ac { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; }
+  // buttons that change the configuration of a device (release channel, auto-commit): own color next to the actions
+  .btn-config.mat-mdc-unelevated-button {
+    --mdc-filled-button-container-color: #3949ab; --mat-button-filled-container-color: #3949ab; --mat-filled-button-container-color: #3949ab;
+    --mdc-filled-button-label-text-color: #fff; --mat-button-filled-label-text-color: #fff; --mat-filled-button-label-text-color: #fff;
+    background-color: #3949ab; color: #fff;
+    &:disabled { background-color: rgba(0, 0, 0, .12); color: rgba(0, 0, 0, .38); }
+  }
+  // space below the last card so the overview can be scrolled a bit further
+  .details-end { flex: none; height: 72px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  button:focus-visible, a:focus-visible, .fchip:focus-visible, .alert-row:focus-visible, .ch-opt:focus-visible { outline: 2px solid #305680; outline-offset: 2px; }
+  button:focus-visible, a:focus-visible, .fchip:focus-visible, .alert-row:focus-visible { outline: 2px solid #305680; outline-offset: 2px; }
   tr[tabindex]:focus-visible { outline: 2px solid #305680; outline-offset: -2px; }
   .rugix-table-wrap:focus-visible { outline: 2px solid #305680; outline-offset: -2px; }
   .channels-intro { margin: 0; padding: 0 24px 12px; font-size: 13px; line-height: 20px; color: rgba(0, 0, 0, .65); max-width: 900px; code { font-size: 12px; background: rgba(0, 0, 0, .06); padding: 0 4px; border-radius: 3px; } }
@@ -180,7 +187,7 @@
   }
   .pkg-table {
     table-layout: fixed; min-width: 640px;
-    .pk-added { width: 190px; } .pk-url { width: 28%; }
+    .pk-added { width: 170px; } .pk-title-col { width: 18%; } .pk-ver { width: 96px; } .pk-url { width: auto; }
     td { overflow: hidden; text-overflow: ellipsis; }
     .pk-chan { width: 130px; }
     .pk-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -191,7 +198,6 @@
     tbody tr:not(.static-row) { cursor: pointer; }
     tbody tr.selected { background: rgba(48, 86, 128, .08); }
     .w-chev { width: 40px; padding: 0 8px 0 0; text-align: right; color: rgba(0, 0, 0, .38); }
-    .pk-urlbox { display: flex; align-items: center; gap: 2px; min-width: 0; .copy-btn { flex: none; } .pk-link { flex: 0 1 auto; min-width: 0; } }
     .pk-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px/18px 'Roboto Mono', monospace; color: rgba(0, 0, 0, .7); }
     .empty-row { text-align: center; color: rgba(0, 0, 0, .54); height: 96px; }
   }
@@ -200,15 +206,6 @@
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }
-  .channel-pick { display: inline-flex; width: fit-content; border: 1px solid rgba(0, 0, 0, .2); border-radius: 6px; overflow: hidden; }
-  .ch-opt {
-    border: 0; background: transparent; padding: 2px 12px; min-height: 24px; font: inherit; font-size: 12px; font-weight: 500; color: rgba(0, 0, 0, .65); cursor: pointer;
-    & + & { border-left: 1px solid rgba(0, 0, 0, .2); }
-    &.on { background: rgba(var(--tb-primary-color, 48, 86, 128), .14); background: #e3ecf7; color: #1d4f91; }
-    &:disabled { cursor: default; opacity: .6; }
-    &:not(.on):not(:disabled):hover { background: rgba(0, 0, 0, .05); }
-  }
-
   .warn-icon.commit-icon { display: inline-block; color: #ef6c00; }
   .warn-icon.insecure-icon { display: inline-block; color: rgb(209, 39, 48); }
 
@@ -306,9 +303,7 @@
   .sub.dev-name.has-job { display: block; }
   .sub.job-active { color: #1565c0; font-weight: 500; }
   .chip.run { white-space: nowrap; }
-  .sub.job-title { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip.run { color: #1565c0; background: rgba(33, 150, 243, .12); }
-  .mini-bar { display: none; width: 90px; height: 4px; margin-top: 4px; border-radius: 2px; background: rgba(0, 0, 0, .1); overflow: hidden; span { display: block; height: 100%; background: #1565c0; transition: width .4s; } }
   .job-banner { margin: 12px 24px 0; padding: 10px 16px; border-radius: 4px; background: rgba(33, 150, 243, .1); color: #0d47a1; }
   .job-banner.ok { background: rgba(25, 128, 56, .1); color: #146c2e; }
   .job-banner.err { background: rgba(209, 39, 48, .09); color: #a01e26; }
@@ -356,6 +351,7 @@
     td, th { overflow: hidden; text-overflow: ellipsis; }
     tbody tr { cursor: pointer; }
   }
+  .inner-wrap { overflow-x: auto; }
   .gen-table { margin-top: 4px; .w-actions { width: 120px; text-align: right; } }
   .gen-activate { height: 32px; line-height: 30px; }
   .apps-table .w-exp { width: 36px; }
@@ -365,8 +361,10 @@
   .bg-reboot { height: 34px; mat-icon { margin-right: 4px; } }
   .jb-fail { padding: 2px 0 4px 30px; font-size: 13px; }
   .jb-head mat-icon { flex: none; width: 22px; height: 22px; font-size: 22px; }
-  .idrow { display: flex; align-items: center; gap: 4px; }
-  .copy-btn { width: 28px; height: 28px; padding: 2px; mat-icon { width: 16px; height: 16px; font-size: 16px; } }
+  // value with a copy button (serial number, device id): same text style as the other values, the button does not make the row taller
+  .idrow { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 20px; }
+  .kv .idrow .id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; color: inherit; }
+  .copy-btn { flex: none; width: 28px; height: 28px; padding: 2px; margin: -6px 0; mat-icon { width: 16px; height: 16px; font-size: 16px; } }
   .kv b.mono { font: 12px/18px 'Roboto Mono', monospace; word-break: break-all; }
   .jb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 32px; .spin { margin-right: 2px; } }
   .jb-bar { height: 6px; margin-top: 6px; border-radius: 3px; background: rgba(0, 0, 0, .12); overflow: hidden; span { display: block; height: 100%; background: #1565c0; transition: width .4s; } }
@@ -497,14 +495,6 @@
     &.warn { color: #b45309; background: rgba(245, 158, 11, .14); margin-left: 8px; }
   }
 
-  .rugix-badge {
-    display: inline-block;
-    padding: 1px 10px;
-    border-radius: 10px;
-    font-size: 12px;
-    font-weight: 500;
-  }
-
   .rugix-toolbar { flex: none; }
 
   mat-paginator {
@@ -537,6 +527,9 @@
   }
 
   .details-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
     min-height: 64px;
     padding: 0 8px 0 24px;
 
@@ -770,15 +763,6 @@
     }
   }
 
-  .section-title {
-    padding: 8px 24px 0;
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    color: rgba(0, 0, 0, .54);
-  }
-
   .tab-body.grid.tight { padding-top: 8px; }
   .nowrap { white-space: nowrap; }
   .comp-filter { width: 260px; max-width: 100%; }
@@ -833,29 +817,35 @@
 @container rugix (max-width: 1000px) {
   :host .sub.job-active { display: block; }
   :host .sub.dev-name.has-job { display: none; }
-  .c-l1 { display: none; }
+  :host .c-l1 { display: none; }
   :host .main-table .c-l1 { display: none; }
-  :host .main-table { --rugix-cols: 48px minmax(170px, 2.4fr) minmax(112px, 1.2fr) minmax(88px, 1fr) minmax(124px, 1.1fr) minmax(144px, 1fr) minmax(80px, .9fr) 56px; }
+  :host .main-table { --rugix-cols: 48px minmax(160px, 2.4fr) minmax(104px, 1.2fr) minmax(80px, 1fr) minmax(110px, 1.1fr) minmax(130px, 1fr) minmax(72px, .9fr) 56px; }
 }
 
 @container rugix (max-width: 800px) {
-  .c-l2 { display: none; }
+  :host .c-l2 { display: none; }
   :host .main-table .c-l2 { display: none; }
-  :host .main-table { --rugix-cols: 48px minmax(160px, 2.4fr) minmax(112px, 1.2fr) minmax(88px, 1fr) minmax(124px, 1.1fr) 56px; }
+  :host .main-table { --rugix-cols: 48px minmax(150px, 2.4fr) minmax(104px, 1.2fr) minmax(80px, 1fr) minmax(110px, 1.1fr) 56px; }
 }
 
 // Priority when space gets tight: Status + Edge OS stay, then Active group; the 'commit pending' state
 // moves into a small icon next to the device name once the active group column is hidden.
 @container rugix (max-width: 560px) {
-  .c-l3 { display: none; }
+  :host .c-l3 { display: none; }
   :host .main-table .c-l3 { display: none; }
-  :host .main-table { --rugix-cols: 48px minmax(140px, 2.4fr) minmax(104px, 1.2fr) minmax(88px, 1fr) 56px; }
-  .warn-icon { display: inline-block; }
+  :host .main-table { --rugix-cols: 36px minmax(88px, 2.4fr) minmax(78px, 1.2fr) minmax(58px, 1fr) 52px; }
+  :host .warn-icon { display: inline-block; }
+}
+
+// very narrow widgets (phones from 320 px): the Edge OS column gives way, the version is in the details panel
+@container rugix (max-width: 330px) {
+  :host .main-table .c-os { display: none; }
+  :host .main-table { --rugix-cols: 36px minmax(88px, 2.4fr) minmax(78px, 1.2fr) 52px; }
 }
 
 @container rugix (max-width: 900px) {
-  .c-md { display: none; }
-  .rugix-toolbar { padding: 0 8px 0 16px; }
+  :host .c-md { display: none; }
+  :host .rugix-toolbar { padding: 0 8px 0 16px; }
 }
 
 @container rugix (min-width: 1251px) {
@@ -866,6 +856,17 @@
 
 @container rugix (max-width: 900px) {
   :host .fleet-summary { display: none; }
+  :host .rugix-filters { flex-wrap: wrap; overflow: visible; padding: 8px 16px 8px; }
+  :host .rugix-filters .range.fleet-range { margin-left: 0; }
+}
+
+// phones: titles and the jobs list need the space of the buttons next to them
+@container rugix (max-width: 440px) {
+  :host .rugix-toolbar .rugix-title { font-size: 16px; padding-right: 4px; }
+  :host .fleet-table .fj-job, :host .fleet-table tbody td:nth-child(3) { display: none; }
+  :host .fleet-table .lc-time { width: 100px; }
+  :host .fleet-table .lc-status { width: 92px; }
+  :host .fleet-table tbody td:nth-child(2) { white-space: normal; overflow-wrap: break-word; }
 }
 
 @container rugix (max-width: 700px) {
@@ -904,26 +905,29 @@
   :host .channels-table th:nth-child(4), :host .channels-table td:nth-child(4) { display: none; }
   :host .channels-table .ch-input { width: 104px; }
   :host .ch-add { padding: 16px; flex-wrap: wrap; }
-  .c-sm { display: none; }
-  .rugix-title { font-size: 18px; padding-right: 8px; }
+  :host .rugix-title { font-size: 18px; padding-right: 8px; }
+  :host .rugix-toolbar .t-pre { display: none; }
+  :host .rugix-toolbar.selection .rugix-title { flex: none; overflow: visible; }
+  :host .intro-text .rugix-title { white-space: normal; overflow: visible; }
+  :host .pkg-table .pk-title-col { width: auto; }
   :host .search-toggle { display: inline-flex; }
   :host .rugix-search { display: none; flex: 1 1 auto; width: auto; }
   :host .rugix-search.open { display: inline-flex; }
   :host .rugix-toolbar:has(.rugix-search.open) .rugix-title,
   :host .rugix-toolbar:has(.rugix-search.open) .flex-1 { display: none; }
-  .rugix-toolbar .lbl { display: none; }
-  .rugix-toolbar.selection button[mat-flat-button] { min-width: 0; padding: 0 12px; }
-  .rugix-toolbar.selection button[mat-flat-button] mat-icon { margin: 0; }
-  .rugix-table:not(.main-table) td, .rugix-table:not(.main-table) th { padding-left: 6px; }
-  .rugix-details { width: 100%; }
-  .details-toolbar { padding-left: 16px; }
-  .details-buttons { padding: 12px 16px; }
-  .details-buttons button { flex: 1 1 calc(50% - 8px); }
+  :host .rugix-toolbar .lbl { display: none; }
+  :host .rugix-toolbar.selection button[mat-flat-button] { min-width: 0; padding: 0 12px; }
+  :host .rugix-toolbar.selection button[mat-flat-button] mat-icon { margin: 0; }
+  :host .rugix-table:not(.main-table) td, :host .rugix-table:not(.main-table) th { padding-left: 6px; }
+  :host .rugix-details { width: 100%; }
+  :host .details-toolbar { padding-left: 16px; }
+  :host .details-buttons { padding: 12px 16px; }
+  :host .details-buttons button { flex: 1 1 calc(50% - 8px); }
   :host .banner { margin: 12px 16px 0; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
   :host .banner > span { flex: 1 1 calc(100% - 40px); min-width: 0; }
   :host .banner > button { margin-left: 36px; }
-  .tab-body { padding: 12px 16px; }
-  .tab-actions button { flex: 1 1 auto; }
+  :host .tab-body { padding: 12px 16px; }
+  :host .tab-actions button { flex: 1 1 auto; }
 }
 
 @keyframes rugix-slide-in {

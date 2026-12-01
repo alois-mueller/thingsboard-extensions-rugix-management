@@ -8,7 +8,7 @@
     <button type="button" class="view-tab" [class.active]="view === 'overview'" [attr.aria-current]="view === 'overview' ? 'page' : null" (click)="setView('overview')"><mat-icon>space_dashboard</mat-icon>Overview</button>
     <button type="button" class="view-tab" [class.active]="view === 'devices'" [attr.aria-current]="view === 'devices' ? 'page' : null" (click)="setView('devices')"><mat-icon>developer_board</mat-icon>Devices<span class="count">{{ devices.length }}</span></button>
     <button type="button" class="view-tab" [class.active]="view === 'jobs'" [attr.aria-current]="view === 'jobs' ? 'page' : null" (click)="setView('jobs')"><mat-icon>work_history</mat-icon>Jobs@if (runningJobs) { <span class="count run">{{ runningJobs }}</span> }</button>
-    <button type="button" class="view-tab" [class.active]="view === 'updates'" [attr.aria-current]="view === 'updates' ? 'page' : null" (click)="setView('updates')"><mat-icon>system_update_alt</mat-icon>Updates</button>
+    <button type="button" class="view-tab" [class.active]="view === 'updates'" [attr.aria-current]="view === 'updates' ? 'page' : null" (click)="setView('updates')"><mat-icon>download_for_offline</mat-icon>Updates</button>
     <button type="button" class="view-tab" [class.active]="view === 'apps'" [attr.aria-current]="view === 'apps' ? 'page' : null" (click)="setView('apps')"><mat-icon>apps</mat-icon>Apps</button>
     <button type="button" class="view-tab" [class.active]="view === 'channels'" [attr.aria-current]="view === 'channels' ? 'page' : null" (click)="setView('channels')"><mat-icon>alt_route</mat-icon>Channels</button>
   </div>
@@ -34,10 +34,10 @@
         <button mat-icon-button type="button" (click)="refresh()" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
       </div>
       <div class="donuts">
-        <tb-rugix-donut title="Device status" [segments]="overviewStatus" [clickable]="true" (segmentClick)="onStatusSegment($event)"></tb-rugix-donut>
-        <tb-rugix-donut title="Edge OS versions" [segments]="overviewOs"></tb-rugix-donut>
-        <tb-rugix-donut title="Firmware vs. channel" [segments]="overviewFirmware" [clickable]="true" (segmentClick)="onFirmwareSegment($event)"></tb-rugix-donut>
-        <tb-rugix-donut title="Last job" [segments]="overviewJobs"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Device status'" [segments]="overviewStatus" [clickable]="true" (segmentClick)="onStatusSegment($event)"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Edge OS versions'" [segments]="overviewOs"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Firmware vs. channel'" [segments]="overviewFirmware" [clickable]="true" (segmentClick)="onFirmwareSegment($event)"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Last job'" [segments]="overviewJobs"></tb-rugix-donut>
       </div>
       <div class="alerts-card">
         <div class="donut-title">Recent alerts <span class="alert-count">{{ alerts.length }}</span></div>
@@ -63,11 +63,11 @@
 
   @if (view === 'updates' || view === 'apps') {
     <div class="rugix-toolbar">
-      <span class="rugix-title">{{ view === 'apps' ? 'Rugix Apps' : 'Rugix Updates' }}</span>
+      <span class="rugix-title"><span class="t-pre">Rugix </span>{{ view === 'apps' ? 'Apps' : 'Updates' }}</span>
       <span class="audit-hint fleet-hint">{{ pkgList.length }} {{ pkgList.length === 1 ? 'package' : 'packages' }}</span>
       <span class="flex-1"></span>
       @if (canEditPackages) {
-        <button mat-flat-button color="primary" type="button" (click)="openPackage()"><mat-icon>add</mat-icon><span class="lbl">Add {{ view === 'apps' ? 'app' : 'update' }}</span></button>
+        <button mat-flat-button color="primary" type="button" (click)="openPackage()" [attr.aria-label]="'Add ' + (view === 'apps' ? 'app' : 'update')"><mat-icon>add</mat-icon><span class="lbl">Add {{ view === 'apps' ? 'app' : 'update' }}</span></button>
       }
       <button mat-icon-button type="button" (click)="loadPackages()" [disabled]="pkgLoading" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     </div>
@@ -79,7 +79,7 @@
         @if (!canEditPackages) { Packages are managed by tenant administrators. }
       </p>
       <table class="rugix-table pkg-table">
-        <thead><tr><th>Title</th><th>Version</th>@if (view === 'updates') { <th class="pk-chan">Active channel</th> }<th class="pk-url">Bundle URL</th><th class="pk-added">Added</th><th class="w-chev"><span class="sr-only">Open details</span></th></tr></thead>
+        <thead><tr><th class="pk-title-col">Title</th><th class="pk-ver">Version</th>@if (view === 'updates') { <th class="pk-chan">Active channel</th> }<th class="pk-url">Bundle URL</th><th class="pk-added">Added</th><th class="w-chev"><span class="sr-only">Open details</span></th></tr></thead>
         <tbody>
           @for (p of pkgList; track p.id.id) {
             <tr [class.selected]="p.id.id === selectedPkgId" tabindex="0" (click)="selectPkg(p)" (keydown.enter)="selectPkg(p)" (keydown.space)="$event.preventDefault(); selectPkg(p)">
@@ -109,7 +109,7 @@
 
   @if (view === 'channels') {
     <div class="rugix-toolbar">
-      <span class="rugix-title">Rugix Channels</span>
+      <span class="rugix-title"><span class="t-pre">Rugix </span>Channels</span>
       <span class="audit-hint fleet-hint">{{ chDraft.length }} {{ chDraft.length === 1 ? 'channel' : 'channels' }}</span>
       <span class="flex-1"></span>
       @if (canEditChannels) {
@@ -118,7 +118,7 @@
       }
     </div>
     <div class="rugix-table-wrap" tabindex="0">
-      <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged as outdated when they run an older version.
+      <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged as <i>update available</i> when their version differs from the channel target (older or newer).
         @if (canEditChannels) {
           @if (chSource === 'tenant') { Stored as tenant attribute <code>{{ settings.channelsAttribute }}</code>. } @else { Not saved yet, showing the widget settings – save to store the channels as tenant attribute <code>{{ settings.channelsAttribute }}</code>. }
         } @else {
@@ -126,7 +126,7 @@
         }
       </p>
       <table class="rugix-table channels-table">
-        <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Outdated</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Update available</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           @for (c of chDraft; track c.name) {
             <tr class="static-row">
@@ -160,7 +160,7 @@
       </table>
       @if (canEditChannels) {
         <div class="ch-add">
-          <input class="ch-input" [(ngModel)]="chNew" (keydown.enter)="addChannel()" placeholder="New channel name" aria-label="New channel name" spellcheck="false">
+          <input class="ch-input" [class.invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [attr.aria-invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [(ngModel)]="chNew" (keydown.enter)="addChannel()" placeholder="New channel name" aria-label="New channel name" spellcheck="false">
           <button mat-stroked-button type="button" [disabled]="!!chNameError(chNew.trim().toLowerCase())" (click)="addChannel()"><mat-icon>add</mat-icon>Add channel</button>
           @if (chNew.trim() && chNameError(chNew.trim().toLowerCase()); as err) { <span class="ch-err">{{ err }}</span> }
         </div>
@@ -171,7 +171,7 @@
   @if (view === 'jobs') {
     <!-- same structure as the device table: toolbar, filters, scrolling table, pinned paginator -->
     <div class="rugix-toolbar">
-      <span class="rugix-title">Rugix Jobs</span>
+      <span class="rugix-title"><span class="t-pre">Rugix </span>Jobs</span>
       <span class="audit-hint fleet-hint">{{ fleetFiltered.length }} {{ fleetFiltered.length === 1 ? 'job' : 'jobs' }} in the last {{ fleetDays }} days</span>
       <span class="flex-1"></span>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rugix-search" [class.open]="searchOpen">
@@ -203,7 +203,7 @@
         <thead><tr><th class="lc-time">Started</th><th class="fj-dev">Device</th><th class="fj-job">Job</th><th class="lc-status">Status</th><th class="lc-dur">Duration</th><th class="lc-id">Job ID</th></tr></thead>
         <tbody>
           @for (f of fleetPage; track f.job.id) {
-            <tr class="job-row" tabindex="0" (click)="openDeviceJobs(f)" (keydown.enter)="openDeviceJobs(f)">
+            <tr class="job-row" tabindex="0" (click)="openDeviceJobs(f)" (keydown.enter)="openDeviceJobs(f)" (keydown.space)="$event.preventDefault(); openDeviceJobs(f)">
               <td class="nowrap">{{ fmt(f.job.start, true) }}</td>
               <td class="nowrap"><b>{{ f.device.label || f.device.name }}</b></td>
               <td class="nowrap"><mat-icon class="job-icon">{{ jobIcon(f.job.kind) }}</mat-icon>{{ jt(f.job.title, f.job.kind) || 'Job' }}</td>
@@ -229,16 +229,16 @@
       <span class="flex-1"></span>
       @if (allowed('install') && outdatedGroups.length) {
         @if (outdatedGroups.length === 1) {
-          <button mat-flat-button color="primary" type="button" class="upg-outdated" [matTooltip]="'Upgrade ' + outdatedGroups[0].devices.length + ' outdated ' + (outdatedGroups[0].devices.length === 1 ? 'device' : 'devices') + ' to ' + outdatedGroups[0].target" (click)="openInstall(outdatedGroups[0].devices, 'system')">
-            <mat-icon>upgrade</mat-icon><span class="lbl">Upgrade {{ outdatedGroups[0].devices.length }} to {{ outdatedGroups[0].target }}</span>
+          <button mat-flat-button color="primary" type="button" class="upg-outdated" [attr.aria-label]="'Upgrade ' + outdatedGroups[0].devices.length + ' to ' + outdatedGroups[0].target" [matTooltip]="'Upgrade ' + outdatedGroups[0].devices.length + ' ' + (outdatedGroups[0].devices.length === 1 ? 'device' : 'devices') + ' to ' + outdatedGroups[0].target" (click)="openInstall(outdatedGroups[0].devices, 'system')">
+            <mat-icon>download_for_offline</mat-icon><span class="lbl">Upgrade {{ outdatedGroups[0].devices.length }} to {{ outdatedGroups[0].target }}</span>
           </button>
         } @else {
-          <button mat-flat-button color="primary" type="button" class="upg-outdated" matTooltip="Upgrade outdated devices" [matMenuTriggerFor]="outdatedMenu">
-            <mat-icon>upgrade</mat-icon><span class="lbl">Upgrade outdated</span>
+          <button mat-flat-button color="primary" type="button" class="upg-outdated" matTooltip="Update devices whose update available from the channel target" [matMenuTriggerFor]="outdatedMenu">
+            <mat-icon>download_for_offline</mat-icon><span class="lbl">Update to channel target</span>
           </button>
           <mat-menu #outdatedMenu="matMenu">
             @for (g of outdatedGroups; track g.target) {
-              <button mat-menu-item (click)="openInstall(g.devices, 'system')"><mat-icon>system_update_alt</mat-icon>{{ g.devices.length }} {{ g.devices.length === 1 ? 'device' : 'devices' }} to {{ g.target }} ({{ g.channels }})</button>
+              <button mat-menu-item (click)="openInstall(g.devices, 'system')"><mat-icon>download_for_offline</mat-icon>{{ g.devices.length }} {{ g.devices.length === 1 ? 'device' : 'devices' }} to {{ g.target }} ({{ g.channels }})</button>
             }
           </mat-menu>
         }
@@ -257,10 +257,10 @@
     } @else {
       <span class="rugix-title">{{ checked.size }} selected</span>
       <span class="flex-1"></span>
-      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" (click)="openInstall(checkedOnline, 'system')">
-        <mat-icon>system_update_alt</mat-icon><span class="lbl">Upgrade Firmware</span>
+      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" aria-label="Upgrade Firmware" (click)="openInstall(checkedOnline, 'system')">
+        <mat-icon>download_for_offline</mat-icon><span class="lbl">Upgrade Firmware</span>
       </button>
-      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" (click)="openInstall(checkedOnline, 'app')">
+      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" aria-label="Install App" (click)="openInstall(checkedOnline, 'app')">
         <mat-icon>apps</mat-icon><span class="lbl">Install App</span>
       </button>
       <button mat-icon-button type="button" (click)="clearSelection()" matTooltip="Clear selection" aria-label="Clear selection"><mat-icon>close</mat-icon></button>
@@ -277,7 +277,7 @@
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'warning'" tabindex="0" [class.on]="healthFilter === 'warning'" (click)="toggleHealth('warning')" (keydown.enter)="toggleHealth('warning')" (keydown.space)="$event.preventDefault(); toggleHealth('warning')"><span class="dot warn"></span>Warning · {{ fleetSummary.warning }}</span>
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'error'" tabindex="0" [class.on]="healthFilter === 'error'" (click)="toggleHealth('error')" (keydown.enter)="toggleHealth('error')" (keydown.space)="$event.preventDefault(); toggleHealth('error')"><span class="dot err"></span>Error · {{ fleetSummary.error }}</span>
     <span class="fchip-sep" aria-hidden="true"></span>
-    <span class="fchip" role="button" [attr.aria-pressed]="firmwareFilter" tabindex="0" [class.on]="firmwareFilter" (click)="toggleFirmware()" (keydown.enter)="toggleFirmware()" (keydown.space)="$event.preventDefault(); toggleFirmware()"><mat-icon class="fw-chip">upgrade</mat-icon>Outdated · {{ fleetSummary.outdated }}</span>
+    <span class="fchip" role="button" [attr.aria-pressed]="firmwareFilter" tabindex="0" [class.on]="firmwareFilter" (click)="toggleFirmware()" (keydown.enter)="toggleFirmware()" (keydown.space)="$event.preventDefault(); toggleFirmware()"><mat-icon class="fw-chip">download_for_offline</mat-icon>Update available · {{ fleetSummary.outdated }}</span>
     @if (filtersActive) {
       <button mat-button type="button" class="fclear" (click)="clearFilters()">Clear</button>
     }
@@ -314,9 +314,10 @@
                     <span class="name-text" [matTooltip]="d.label ? d.label + ' (' + d.name + ')' : d.name" matTooltipShowDelay="300" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.label || d.name }}</span>
                     @if (d.commitPending) { <mat-icon class="warn-icon commit-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Commit pending – running a non-default system. Commit to keep it, otherwise the device falls back on next boot.">warning</mat-icon> }
                     @if (d.insecure) { <mat-icon class="warn-icon insecure-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Rugix Ctrl security bypasses enabled (development only)">warning</mat-icon> }
-                    @if (d.firmware === 'outdated') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">upgrade</mat-icon> }
+                    @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">download_for_offline</mat-icon> }
                   </div>
-                  @if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }
+                  @if (d.hardware.serial) { <div class="sub dev-name serial" [class.has-job]="isJobActive(d)">{{ revpiSerial(d.hardware.serial) }}</div> }
+                  @else if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }
                   @if (isJobActive(d)) {
                     <div class="sub job-active"><span class="spin"></span>@if (d.job.progress !== null) {{{ d.job.progress | number:'1.0-0' }} % · }{{ jt(d.job.title, d.job.kind) || 'Job running' }}</div>
                   }
@@ -327,7 +328,7 @@
               <span class="status" [class]="statusClass(d)" [matTooltip]="d.active ? (d.stateSince ? 'Online since ' + fmt(d.stateSince) : '') : (d.lastSeen ? 'Offline since ' + fmt(d.lastSeen) : '')" matTooltipPosition="above" matTooltipClass="rugix-tip"><span class="dot"></span><span class="st-text">{{ d.active ? 'Online' : 'Offline' }}</span></span>
               @if (!d.active && d.lastSeen) { <div class="sub">{{ ago(d.lastSeen) }}</div> }
             </td>
-            <td class="nowrap">{{ d.hardware.osVersion || '—' }}</td>
+            <td class="nowrap c-os">{{ d.hardware.osVersion || '—' }}</td>
             <td class="c-l3">
               <span class="groups" [class.mismatch]="d.commitPending" [matTooltip]="d.commitPending ? 'Active group ' + d.activeGroup + ', default group ' + d.defaultGroup + ' – commit pending' : ''" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.activeGroup || '—' }}@if (d.defaultGroup) { / {{ d.defaultGroup }} }</span>
             </td>
@@ -352,7 +353,7 @@
                 <mat-spinner diameter="20"></mat-spinner>
               } @else {
                 <span class="qa-inline">
-                  <button mat-icon-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')" matTooltip="Upgrade Firmware" aria-label="Upgrade Firmware"><mat-icon>system_update_alt</mat-icon></button>
+                  <button mat-icon-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')" matTooltip="Upgrade Firmware" aria-label="Upgrade Firmware"><mat-icon>download_for_offline</mat-icon></button>
                   <button mat-icon-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'app')" matTooltip="Install App" aria-label="Install App"><mat-icon>apps</mat-icon></button>
                   @for (a of tableActions; track a.action) {
                     <button mat-icon-button [disabled]="blocked(d, kindOf(a), featureOf(a))" (click)="runSystemAction(a, d)" [matTooltip]="a.label" [attr.aria-label]="a.label"><mat-icon [class.caution-icon]="a.caution">{{ a.icon }}</mat-icon></button>
@@ -361,7 +362,7 @@
                 <span class="qa-menu">
                   <button mat-icon-button [matMenuTriggerFor]="rowMenu" aria-label="Actions"><mat-icon>more_vert</mat-icon></button>
                   <mat-menu #rowMenu="matMenu">
-                    <button mat-menu-item [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')"><mat-icon>system_update_alt</mat-icon>Upgrade Firmware</button>
+                    <button mat-menu-item [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'system')"><mat-icon>download_for_offline</mat-icon>Upgrade Firmware</button>
                     <button mat-menu-item [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'app')"><mat-icon>apps</mat-icon>Install App</button>
                     @for (a of tableActions; track a.action) {
                       <button mat-menu-item [disabled]="blocked(d, kindOf(a), featureOf(a))" (click)="runSystemAction(a, d)"><mat-icon [class.caution-icon]="a.caution">{{ a.icon }}</mat-icon>{{ a.label }}</button>
@@ -455,7 +456,7 @@
       </mat-toolbar>
       <div class="details-buttons">
         <button mat-flat-button color="primary" [disabled]="blocked(d, 'install') || busy.has(d.id)" (click)="openInstall([d], 'system')">
-          <mat-icon>system_update_alt</mat-icon>Upgrade Firmware
+          <mat-icon>download_for_offline</mat-icon>Upgrade Firmware
         </button>
         @for (a of systemActions; track a.action) {
           <button mat-flat-button [color]="a.warn ? 'warn' : (a.caution ? undefined : 'primary')" [class.caution]="a.caution"
@@ -463,6 +464,14 @@
             <mat-icon>{{ a.icon }}</mat-icon>{{ a.label }}
           </button>
         }
+        <button mat-flat-button type="button" class="btn-config" [disabled]="channelSaving || !allowed('install')" (click)="openChannelDialog(d)"
+                [matTooltip]="'Release channel: ' + channelOf(d)" matTooltipPosition="above">
+          <mat-icon>alt_route</mat-icon>Release channel
+        </button>
+        <button mat-flat-button type="button" [color]="d.autoCommit ? 'primary' : undefined" [class.caution]="!d.autoCommit" [disabled]="autoCommitBusy || !allowed('power')" (click)="openAutoCommitDialog(d)"
+                [matTooltip]="'Auto-commit is ' + (d.autoCommit ? 'on' : 'off')" matTooltipPosition="above">
+          <mat-icon>{{ d.autoCommit ? 'toggle_on' : 'toggle_off' }}</mat-icon>{{ d.autoCommit ? 'Disable auto-commit' : 'Enable auto-commit' }}
+        </button>
       </div>
 
       <div class="job-banner" [class.ok]="d.job?.status === 'succeeded'" [class.err]="d.job?.status === 'failed'" [class.idle]="!d.job || d.job.status === 'unknown'">
@@ -531,26 +540,25 @@
             <div class="group-title">Hardware</div>
             <div class="tab-body grid tight">
               <div class="kv"><span>Model</span><b>{{ d.hardware.model || '—' }}</b></div>
-              <div class="kv"><span>Serial number</span><b>{{ d.hardware.serial || '—' }}</b></div>
+              <div class="kv"><span>Serial number</span>
+                @if (d.hardware.serial) {
+                  <b class="idrow"><span class="id-text" [matTooltip]="revpiSerial(d.hardware.serial)" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ revpiSerial(d.hardware.serial) }}</span>
+                    <button mat-icon-button type="button" class="copy-btn" aria-label="Copy serial number" matTooltip="Copy" (click)="copy(revpiSerial(d.hardware.serial))"><mat-icon>{{ copied === revpiSerial(d.hardware.serial) ? 'check' : 'content_copy' }}</mat-icon></button></b>
+                } @else { <b>—</b> }
+              </div>
               <div class="kv"><span>Vendor</span><b>{{ d.hardware.vendor || '—' }}</b></div>
               <div class="kv"><span>Board version</span><b>{{ d.hardware.boardVersion || '—' }}</b></div>
               <div class="kv"><span>CPU module</span><b>{{ d.hardware.cpuModule || '—' }}</b></div>
               <div class="kv"><span>Architecture</span><b>{{ d.hardware.arch || '—' }}</b></div>
             </div>
             </div>
+          }
             <div class="group-box">
             <div class="group-title">Firmware</div>
             <div class="tab-body grid tight">
               <div class="kv"><span>Edge OS</span><b>{{ d.hardware.osVersion || '—' }}</b></div>
-              <div class="kv"><span>Release channel</span>
-                <b class="channel-pick">
-                  @for (c of channelNames; track c) {
-                    <button type="button" class="ch-opt" [class.on]="channelOf(d) === c" [disabled]="channelSaving || !allowed('install')" (click)="setChannel(d, c)">{{ c }}</button>
-                  }
-                </b>
-              </div>
               <div class="kv"><span>Channel target</span>
-                <b [class.good]="d.firmware === 'current'" [class.warn]="d.firmware === 'outdated'">{{ d.target || 'not configured' }}@if (d.firmware === 'outdated') { · update available } @else if (d.firmware === 'current') { · up to date } @else if (d.firmware === 'ahead') { · device is newer }</b>
+                <b [class.good]="d.firmware === 'current'" [class.warn]="d.firmware === 'differs'">{{ channelOf(d) }} - {{ d.target || 'not configured' }}@if (d.firmware === 'differs') { · update available } @else if (d.firmware === 'current') { · up to date }</b>
               </div>
               <div class="kv"><span>Rugix Ctrl</span><b>{{ d.hardware.rugixCtrl || '—' }}</b></div>
               <div class="kv"><span>Rugix Admin</span><b>{{ d.adminVersion || '—' }}</b></div>
@@ -558,7 +566,6 @@
               <div class="kv"><span>PiControl</span><b>{{ d.hardware.picontrol || '—' }}</b></div>
             </div>
             </div>
-          }
           <div class="group-box">
             <div class="group-title">Daemon Capabilities</div>
             <div class="tab-body grid tight">
@@ -575,15 +582,14 @@
             <div class="kv"><span>Boot flow</span><b>{{ d.bootFlow || '—' }}</b></div>
             <div class="kv"><span>Active group</span><b>{{ d.activeGroup || '—' }}</b></div>
             <div class="kv"><span>Default group</span><b>{{ d.defaultGroup || '—' }}</b></div>
-            <div class="kv"><span>Auto-commit</span>
-              <b class="ac"><mat-slide-toggle [checked]="!!d.autoCommit" [disabled]="autoCommitBusy || !allowed('power')" (change)="setAutoCommit(d, $event.checked, $event.source)" aria-label="Auto-commit"></mat-slide-toggle><span class="ac-text">{{ d.autoCommit ? 'on' : 'off' }}</span></b></div>
+            <div class="kv"><span>Auto-commit</span><b [class.good]="d.autoCommit" [class.bad]="!d.autoCommit">{{ d.autoCommit ? 'enabled' : 'disabled' }}</b></div>
             <div class="kv"><span>Boot groups</span><b>{{ d.bootGroups.join(', ') || '—' }}</b></div>
             <div class="kv"><span>State management</span><b [class.good]="d.stateStatus === 'active'" [class.bad]="d.stateStatus === 'error'">{{ d.stateStatus || '—' }}</b></div>
             @if (d.stateMessage && d.stateStatus === 'error') { <div class="kv"><span>State message</span><b class="bad">{{ d.stateMessage }}</b></div> }
             <div class="kv"><span>Data partition</span><b>{{ d.dataPartition || '—' }}</b></div>
             <div class="kv"><span>Active slot</span><b>{{ slotCount(d) }}</b></div>
-            <div class="kv"><span>Components consistent</span>
-              <b>{{ d.componentsConsistent === undefined ? '—' : (d.componentsConsistent ? 'yes' : 'no') }}</b></div>
+            <div class="kv"><span>Components</span>
+              <b [class.good]="d.componentsConsistent === true" [class.bad]="d.componentsConsistent === false">{{ d.componentsConsistent === undefined ? '—' : (d.componentsConsistent ? 'consistent' : 'inconsistent') }}</b></div>
           </div>
           </div>
           @if (d.bootGroups.length) {
@@ -610,11 +616,12 @@
               <div class="kv"><span>Created on</span><b>{{ createdTimes.get(d.id) ? fmt(createdTimes.get(d.id)) : '—' }}</b></div>
               <div class="kv"><span>Age</span><b>{{ createdTimes.get(d.id) ? ago(createdTimes.get(d.id)).replace(' ago', '') : '—' }}</b></div>
               <div class="kv"><span>Device ID</span>
-                <b class="idrow"><span class="mono" [matTooltip]="d.id" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.id.slice(0, 8) }}…</span>
+                <b class="idrow"><span class="id-text" [matTooltip]="d.id" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.id }}</span>
                   <button mat-icon-button type="button" class="copy-btn" aria-label="Copy device ID" matTooltip="Copy" (click)="copy(d.id)"><mat-icon>{{ copied === d.id ? 'check' : 'content_copy' }}</mat-icon></button></b>
               </div>
             </div>
           </div>
+          <div class="details-end" aria-hidden="true"></div>
         }
 
         @if (tabIndex === 1) {
@@ -642,11 +649,12 @@
               <button mat-stroked-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'app')"><mat-icon>add</mat-icon>Install App</button>
               <button mat-stroked-button [disabled]="blocked(d, 'install', 'app_lifecycle')" (click)="garbageCollectApps(d)"><mat-icon>cleaning_services</mat-icon>Clean up all apps</button>
             </div>
+            <div class="rugix-table-wrap inner-wrap" tabindex="0">
             <table class="rugix-table compact apps-table">
               <thead><tr><th class="w-exp"><span class="sr-only">Expand</span></th><th>App</th><th>Version</th><th>Generation</th><th>Status</th><th class="c-md">Orchestrator</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 @for (a of d.apps; track a.name) {
-                  <tr class="job-row" [class.open]="isAppOpen(d, a)" tabindex="0" (click)="toggleApp(d, a)" (keydown.enter)="toggleApp(d, a)">
+                  <tr class="job-row" [class.open]="isAppOpen(d, a)" tabindex="0" (click)="toggleApp(d, a)" (keydown.enter)="toggleApp(d, a)" (keydown.space)="$event.preventDefault(); toggleApp(d, a)">
                     <td class="w-exp"><mat-icon>{{ isAppOpen(d, a) ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                     <td><b>{{ a.name }}</b></td>
                     <td class="nowrap">{{ a.version || '—' }}</td>
@@ -707,6 +715,7 @@
                 }
               </tbody>
             </table>
+            </div>
           </div>
         }
 
@@ -829,7 +838,7 @@
                   <thead><tr><th class="w-exp"><span class="sr-only">Expand</span></th><th class="lc-time">Started</th><th>Job</th><th class="lc-status">Status</th><th class="lc-dur">Duration</th><th class="lc-id">Job ID</th></tr></thead>
                   <tbody>
                     @for (j of jobPage; track j.id; let i = $index) {
-                      <tr class="job-row" [class.open]="jobOpen(j)" (click)="toggleJob(j)">
+                      <tr class="job-row" [class.open]="jobOpen(j)" tabindex="0" (click)="toggleJob(j)" (keydown.enter)="toggleJob(j)" (keydown.space)="$event.preventDefault(); toggleJob(j)">
                         <td class="w-exp"><mat-icon>{{ jobOpen(j) ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                         <td class="nowrap">{{ fmt(j.start, true) }}</td>
                         <td class="nowrap"><mat-icon class="job-icon">{{ jobIcon(j.kind) }}</mat-icon>{{ jt(j.title, j.kind) || 'Job' }}</td>

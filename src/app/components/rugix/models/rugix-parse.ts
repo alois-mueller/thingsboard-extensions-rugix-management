@@ -148,7 +148,8 @@ export function deriveHardware(list: RugixComponent[]): RugixHardwareInfo {
     vendor: val('hardware.revpi.vendor'),
     model: val('hardware.revpi.model'),
     boardVersion: ver('hardware.revpi.version'),
-    serial: val('hardware.revpi.id'),
+    serial: val('hardware.revpi.serial'),
+    productId: val('hardware.revpi.id'),
     cpuModule: val('hardware.rpi.model'),
     osVersion: byId('system.edge-os')?.version,
     rugixCtrl: ver('rugix.ctrl'),
@@ -555,10 +556,26 @@ export function compareVersions(a: string | undefined, b: string | undefined): n
   return 0;
 }
 
-/** Firmware state of a device relative to the version its release channel targets. */
-export function firmwareState(current: string | undefined, target: string | undefined): 'current' | 'outdated' | 'ahead' | 'unknown' {
-  const c = compareVersions(current, target);
-  return c === null ? 'unknown' : (c < 0 ? 'outdated' : (c > 0 ? 'ahead' : 'current'));
+/** Serial number as printed on a Revolution Pi (`RevPi1234567`): the capability holds the digits only. */
+export function revpiSerial(serial: string | undefined): string {
+  const v = (serial ?? '').toString().trim();
+  return v ? (/^revpi/i.test(v) ? v : 'RevPi' + v) : '';
+}
+
+/** Version text without a leading `v` and case, for the equality check. */
+function plainVersion(v: string): string {
+  return v.trim().replace(/^v(?=\d)/i, '').toLowerCase();
+}
+
+/**
+ * Firmware state of a device relative to the version its release channel targets. Any difference counts as an update
+ * (`differs`), whether the device runs an older or a newer version: the channel decides what a device should run.
+ */
+export function firmwareState(current: string | undefined, target: string | undefined): 'current' | 'differs' | 'unknown' {
+  if (!current || !target) {
+    return 'unknown';
+  }
+  return compareVersions(current, target) === 0 || plainVersion(current) === plainVersion(target) ? 'current' : 'differs';
 }
 
 /** Valid release channel name (also used by the Channels view). */

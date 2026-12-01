@@ -9,7 +9,7 @@ import { OtaPackageInfo, OtaUpdateType, PageLink } from '@shared/public-api';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, mergeMap, tap } from 'rxjs/operators';
 import { RugixDevice, RugixInstallOptions, RugixWidgetSettings, RUGIX_REBOOT_MODES } from '../models/rugix.models';
-import { compareVersions, urlIssue } from '../models/rugix-parse';
+import { urlIssue } from '../models/rugix-parse';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 
 export interface RugixInstallDialogData {
@@ -48,7 +48,6 @@ export class RugixInstallDialogComponent implements OnInit {
   reboot: RugixInstallOptions['reboot'] = 'yes';
   advancedOpen = false;
   acknowledged = false;
-  downgradeAck = false;
   bulkText = '';
   reason = '';
   bootGroup = '';
@@ -137,17 +136,6 @@ export class RugixInstallDialogComponent implements OnInit {
     return this.isSystem && !!this.targetVersion && (this.loadingPackages || !!this.targetPackage);
   }
 
-  get fixedLabel(): string {
-    if (this.loadingPackages) {
-      return 'Loading…';
-    }
-    if (this.useCustomUrl) {
-      return this.customUrl.trim() || 'custom bundle URL';
-    }
-    const p = this.selectedPackage;
-    return p ? `${p.title || p.tag || p.version} – ${p.version}` : '—';
-  }
-
   /** Hint about the channel target below the package selection. */
   get targetNote(): { text: string; warn: boolean } | null {
     const t = this.data.targets || [];
@@ -178,18 +166,26 @@ export class RugixInstallDialogComponent implements OnInit {
     return urlIssue(this.url, this.data.settings.security.requireHttps);
   }
 
-  /** Selected devices that run a newer firmware than the selected package (a downgrade, may reintroduce fixed vulnerabilities). */
-  get downgraded(): RugixDevice[] {
-    const v = !this.useCustomUrl ? this.selectedPackage?.version : undefined;
-    if (!this.isSystem || !v) {
-      return [];
-    }
-    return this.data.devices.filter(d => (compareVersions(v, d.hardware.osVersion) ?? 0) < 0);
+  /** Edge OS versions the selected devices run now (distinct). */
+  get currentVersions(): string[] {
+    return Array.from(new Set(this.data.devices.map(d => d.hardware.osVersion || '—')));
   }
 
-  get downgradeText(): string {
-    const d = this.downgraded;
-    return `${d.length === 1 ? (d[0].label || d[0].name) : d.length + ' devices'} already ${d.length === 1 ? 'runs' : 'run'} a newer firmware than ${this.selectedPackage?.version}. Older versions may contain fixed vulnerabilities.`;
+  get fromLabel(): string {
+    const v = this.currentVersions;
+    return v.length === 1 ? v[0] : `${v.length} versions`;
+  }
+
+  get fromTooltip(): string {
+    return this.currentVersions.length > 1 ? this.currentVersions.join(', ') : '';
+  }
+
+  /** Version that gets installed: the one of the selected package. */
+  get toLabel(): string {
+    if (this.loadingPackages) {
+      return '…';
+    }
+    return this.useCustomUrl ? 'custom URL' : (this.selectedPackage?.version || '—');
   }
 
   /** More devices than the configured threshold: the number has to be typed. */
@@ -204,14 +200,13 @@ export class RugixInstallDialogComponent implements OnInit {
 
   get canInstall(): boolean {
     return !this.installing && !!this.url && !this.urlProblem.error && this.acknowledged
-      && (!this.downgraded.length || this.downgradeAck)
       && (!this.bulkRequired || this.bulkText.trim() === String(this.data.devices.length))
       && (!this.reasonRequired || !!this.reason.trim());
   }
 
   ngOnInit(): void {
     const type = this.isSystem ? OtaUpdateType.FIRMWARE : OtaUpdateType.SOFTWARE;
-    this.otaService.getOtaPackages(new PageLink(100, 0, null, {property: 'createdTime', direction: 'DESC' as any}),
+    this.otaService.getOtaPackages(new PageLink(1000, 0, null, {property: 'createdTime', direction: 'DESC' as any}),
       {ignoreLoading: true}).subscribe({
       next: page => {
         this.packages = (page.data || []).filter(p => p.type === type && !!p.url);

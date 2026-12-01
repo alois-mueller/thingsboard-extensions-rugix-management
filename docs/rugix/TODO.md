@@ -14,7 +14,7 @@ Everything below is what is still open, roughly in priority order.
 
 ## 2. Next features
 - [ ] Package metadata in the catalog: bundle hash (prefill `bundle_hash`), size, release notes, hardware / architecture compatibility.
-- [ ] App target versions: outdated indicator for apps (like firmware vs. channel), app channels.
+- [ ] App target versions: "version differs" indicator for apps (like firmware vs. channel), app channels.
 - [ ] Bulk "Set channel" for selected devices.
 - [ ] Staged rollouts (first N % of devices, wait for success, then the rest; pause / abort).
 - [ ] Scheduled updates (maintenance window).
@@ -36,7 +36,7 @@ Everything below is what is still open, roughly in priority order.
 
 ## 3. Decisions left open
 - [ ] Block actions on a device while a job runs? Not built: a stuck "running" state would lock the device.
-- [ ] Treat "outdated" as an own status (current) or as a warning in the health filter?
+- [ ] Treat "version differs" as an own status (current) or as a warning in the health filter?
 
 ## 4. Known limitations
 - Job log loads at most 5000 events per device, the Jobs view 2000 (a hint is shown).

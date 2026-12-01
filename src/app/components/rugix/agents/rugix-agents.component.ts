@@ -26,7 +26,7 @@ import {
 } from '../models/rugix.models';
 import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState } from '../models/rugix.models';
 import { RugixDonutSegment } from '../charts/rugix-donut.component';
-import { splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
+import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
 import { REVPI_ICON, RUGIX_LOGO } from '../models/rugix-icons';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 import {
@@ -99,6 +99,23 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   pageIndex = 0;
   pageSize = 10;
   busy = new Set<string>();
+  /** Running actions per device: the buttons stay disabled until the last one has answered. */
+  private busyCount = new Map<string, number>();
+
+  private busyStart(id: string): void {
+    this.busyCount.set(id, (this.busyCount.get(id) || 0) + 1);
+    this.busy.add(id);
+  }
+
+  private busyEnd(id: string): void {
+    const n = (this.busyCount.get(id) || 1) - 1;
+    if (n <= 0) {
+      this.busyCount.delete(id);
+      this.busy.delete(id);
+    } else {
+      this.busyCount.set(id, n);
+    }
+  }
   searchOpen = false;
   tabIndex = 0;
 
@@ -225,15 +242,21 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   private syncFleet(): void {
     this.fleetTimer?.unsubscribe();
     this.fleetTimer = undefined;
+    this.fleetGen++;
     if (this.view === 'jobs') {
       this.fleetTimer = timer(0, 30000).subscribe(i => this.loadFleetJobs(i > 0));
     }
   }
 
+  /** Counts the rounds of `loadFleetJobs`: a slow older round must not overwrite a newer one. */
+  private fleetGen = 0;
+
   loadFleetJobs(silent = false): void {
     const devices = [...this.devices];
+    const gen = ++this.fleetGen;
     if (!devices.length) {
       this.fleetJobs = [];
+      this.fleetLoading = false;
       return;
     }
     this.fleetLoading = !silent || !this.fleetJobs.length;
@@ -243,6 +266,9 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       toArray(),
       takeUntil(this.destroy$)
     ).subscribe(parts => {
+      if (gen !== this.fleetGen) {
+        return;
+      }
       this.fleetJobs = ([] as { device: RugixDevice; job: JobGroup }[]).concat(...parts).sort((a, b) => b.job.start - a.job.start);
       this.fleetLoading = false;
       this.fleetPageIndex = Math.min(this.fleetPageIndex, Math.max(0, Math.ceil(this.fleetFiltered.length / this.fleetPageSize) - 1));
@@ -291,7 +317,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   // ---- current job per device (folded from the latest jobEvent of each update)
   private jobStates = new Map<string, RugixJobState>();
-  private jobSeeding = new Set<string>();
+  /** Job id -> time of the last history request (a job without `job-changed` event in the log must not reload on every tick). */
+  private jobSeeding = new Map<string, number>();
 
   private verifyTimers = new Map<string, any>();
   private streamRestarts = new Map<string, { n: number; at: number }>();
@@ -307,10 +334,9 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     }
     d.job = st;
     // we joined in the middle of a job: only progress/output events seen, load the history to learn the title/status
-    if (st?.partial && !this.jobSeeding.has(st.id)) {
-      this.jobSeeding.add(st.id);
+    if (st?.partial && Date.now() - (this.jobSeeding.get(st.id) || 0) > 60000) {
+      this.jobSeeding.set(st.id, Date.now());
       this.rpc.loadJobEvents(this.settings, d, 500, Date.now() - 24 * 3600000).pipe(takeUntil(this.destroy$)).subscribe(events => {
-        this.jobSeeding.delete(st.id);
         let rebuilt: RugixJobState | undefined;
         for (const e of [...events].sort((a, b) => a.ts - b.ts).filter(e => e.jobId === st.id)) {
           rebuilt = foldJobEvent(rebuilt, e);
@@ -396,7 +422,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   get fleetSummary(): { online: number; offline: number; error: number; warning: number; healthy: number; outdated: number } {
     const c = {online: 0, offline: 0, error: 0, warning: 0, healthy: 0, outdated: 0};
     for (const d of this.devices) {
-      if (d.firmware === 'outdated') { c.outdated++; }
+      if (d.firmware === 'differs') { c.outdated++; }
       if (d.active) { c.online++; } else { c.offline++; }
       if (d.health === 'error') { c.error++; } else if (d.health === 'warning') { c.warning++; } else if (d.health === 'healthy') { c.healthy++; }
     }
@@ -436,7 +462,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   onFirmwareSegment(key: string): void {
     this.clearFilters();
     this.search = '';
-    this.firmwareFilter = key === 'outdated';
+    this.firmwareFilter = key === 'differs';
     this.setView('devices');
   }
 
@@ -450,7 +476,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const alerts: FleetAlert[] = [];
     const os = new Map<string, number>();
     const jobs = {succeeded: 0, running: 0, failed: 0, none: 0};
-    const fw = {current: 0, outdated: 0, ahead: 0, unknown: 0};
+    const fw = {current: 0, differs: 0, unknown: 0};
     const push = (d: RugixDevice, severity: 'error' | 'warning', category: string, message: string, ts?: number) =>
       alerts.push({severity, category, deviceId: d.id, device: d.label || d.name, message, ts});
     for (const d of this.devices) {
@@ -500,8 +526,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     if (rest) { this.overviewOs.push({key: 'other', label: 'Other', value: rest, color: OFF}); }
     this.overviewFirmware = [
       {key: 'current', label: 'Current', value: fw.current, color: OK},
-      {key: 'outdated', label: 'Outdated', value: fw.outdated, color: WARN},
-      {key: 'ahead', label: 'Ahead', value: fw.ahead, color: '#2f6fd1'},
+      {key: 'differs', label: 'Update available', value: fw.differs, color: WARN},
       {key: 'unknown', label: 'No target', value: fw.unknown, color: OFF}
     ];
     this.overviewJobs = [
@@ -628,7 +653,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   jobIcon(kind: string): string {
     switch (kind) {
-      case 'system-update': return 'system_update_alt';
+      case 'system-update': return 'download_for_offline';
       case 'app-install': return 'apps';
       case 'app-action': return 'tune';
       default: return 'settings';
@@ -754,6 +779,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   componentFilter = '';
   readonly formatBytes = formatBytes;
   readonly appStatusLabel = appStatusLabel;
+  readonly revpiSerial = revpiSerial;
   readonly appStatusMessage = appStatusMessage;
   readonly jt = jobLabel;
 
@@ -853,6 +879,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       d.slots = parseSlots(slotRaw.get(d.id));
       d.apps = mergeApps(d.apps, d.componentList);
       d.commitPending = !!d.activeGroup && !!d.defaultGroup && d.activeGroup !== d.defaultGroup;
+      const pending = this.channelPending.get(d.id);
+      if (pending) {
+        if (d.channel === pending) {
+          this.channelPending.delete(d.id);
+        } else {
+          d.channel = pending;
+        }
+      }
       d.target = channelTarget(this.settings.channels, this.channelOf(d));
       d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
       this.trackJob(d);
@@ -935,11 +969,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   }
   hashParts = hashParts;
 
-  /** Online devices that run an older version than their channel target, grouped by target version. */
+  /** Online devices whose update available from their channel target, grouped by target version. */
   get outdatedGroups(): { target: string; channels: string; devices: RugixDevice[] }[] {
     const map = new Map<string, RugixDevice[]>();
     for (const d of this.devices) {
-      if (d.active && d.firmware === 'outdated' && d.target) {
+      if (d.active && d.firmware === 'differs' && d.target) {
         map.set(d.target, [...(map.get(d.target) || []), d]);
       }
     }
@@ -1017,7 +1051,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.rpc.loadChannelConfig(this.settings, this.tenantId).pipe(takeUntil(this.destroy$)).subscribe(cfg => {
       if (cfg) {
         this.settings.channels = cfg.channels;
-        this.settings.defaultChannel = cfg.defaultChannel in cfg.channels ? cfg.defaultChannel : Object.keys(cfg.channels)[0] || '';
+        this.settings.defaultChannel = Object.prototype.hasOwnProperty.call(cfg.channels, cfg.defaultChannel) ? cfg.defaultChannel : Object.keys(cfg.channels)[0] || '';
         this.chSource = 'tenant';
         this.resetDraft();
         this.refreshFirmware();
@@ -1045,7 +1079,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   /** Devices following a channel, and how many of them are outdated. */
   channelStats(name: string): { devices: number; outdated: number; current: number } {
     const list = this.devices.filter(d => this.channelOf(d) === name);
-    return {devices: list.length, outdated: list.filter(d => d.firmware === 'outdated').length, current: list.filter(d => d.firmware === 'current').length};
+    return {devices: list.length, outdated: list.filter(d => d.firmware === 'differs').length, current: list.filter(d => d.firmware === 'current').length};
   }
 
   addChannel(): void {
@@ -1126,29 +1160,47 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return Object.keys(this.settings.channels);
   }
 
-  /** Switch the release channel of a device (server attribute) and re-evaluate its firmware state. */
-  setChannel(d: RugixDevice, channel: string): void {
-    if (!channel || channel === this.channelOf(d) || this.channelSaving || !this.allowed('install')) {
+  /** Ask for the new release channel of a device (server attribute) and re-evaluate its firmware state. */
+  openChannelDialog(d: RugixDevice): void {
+    if (this.channelSaving || !this.allowed('install') || !this.channelNames.length) {
       return;
     }
-    const from = this.channelOf(d), target = channelTarget(this.settings.channels, channel);
+    const from = this.channelOf(d);
+    const options = this.channelNames.includes(from) ? this.channelNames : [from, ...this.channelNames];
     this.dialog.open<RugixConfirmDialogComponent, RugixConfirmDialogData, RugixConfirmDialogResult>(
       RugixConfirmDialogComponent, {
         data: {
-          title: 'Switch release channel',
-          message: `"${d.label || d.name}" will follow the ${channel} channel${target ? ` (target ${target})` : ''} instead of ${from}. This does not install anything by itself.`,
-          confirmLabel: 'Switch channel', caution: true,
-          acknowledge: 'I understand that the firmware status of this device is evaluated against the new channel.',
-          transition: {from, to: channel, caption: 'Channel'}
+          title: 'Change release channel',
+          message: '',
+          confirmLabel: 'Change channel', caution: true,
+          choice: {
+            label: 'New release channel', options, value: from,
+            describe: channel => {
+              const target = channelTarget(this.settings.channels, channel);
+              return `"${d.label || d.name}" will follow the ${channel} channel${target ? ` (target ${target})` : ''} instead of ${from}. This does not install anything by itself.`;
+            }
+          },
+          reason: {required: this.settings.security.requireReason},
+          acknowledge: 'I understand that the update status of this device is evaluated against the new channel.',
+          transition: {from, to: from, caption: 'Channel'}
         },
         autoFocus: false, restoreFocus: true, maxWidth: '95vw'
-      }).afterClosed().subscribe(r => r && this.applyChannel(d, channel));
+      }).afterClosed().subscribe(r => {
+      if (r?.choice && r.choice !== from) {
+        this.record(d, 'setChannel', r.reason, r.choice);
+        this.applyChannel(d, r.choice);
+      }
+    });
   }
+
+  /** Channel just saved, until the attribute subscription delivers it (the next data update would show the old one). */
+  private channelPending = new Map<string, string>();
 
   private applyChannel(d: RugixDevice, channel: string): void {
     this.channelSaving = true;
     this.rpc.setChannel(this.settings, d, channel).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
+        this.channelPending.set(d.id, channel);
         d.channel = channel;
         d.target = channelTarget(this.settings.channels, channel);
         d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
@@ -1167,20 +1219,34 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   autoCommitBusy = false;
 
-  /** Switch the automatic commit of a device (a rule chain commits a new system after the device reconnected). */
-  setAutoCommit(d: RugixDevice, enabled: boolean, toggle?: { checked: boolean }): void {
-    // the switch already moved: put it back to the stored state when nothing is saved
-    const revert = () => { if (toggle) { toggle.checked = !!d.autoCommit; } this.cd.markForCheck(); };
+  /** Enable or disable the automatic commit of a device (a rule chain commits a new system after the device reconnected). */
+  openAutoCommitDialog(d: RugixDevice): void {
     if (this.autoCommitBusy || !this.allowed('power')) {
-      revert();
       return;
     }
-    const apply = (reason?: string) => {
+    const enabled = !d.autoCommit;
+    this.dialog.open<RugixConfirmDialogComponent, RugixConfirmDialogData, RugixConfirmDialogResult>(
+      RugixConfirmDialogComponent, {
+        data: {
+          title: enabled ? 'Enable auto-commit' : 'Disable auto-commit',
+          message: enabled
+            ? `"${d.label || d.name}" is committed automatically when it runs a different boot group than the default one after it reconnected. The previous system is then no longer the fallback.`
+            : `"${d.label || d.name}" is no longer committed automatically. A new system has to be committed by hand, otherwise the device falls back on the next reboot.`,
+          confirmLabel: enabled ? 'Enable auto-commit' : 'Disable auto-commit', caution: enabled,
+          reason: {required: this.settings.security.requireReason},
+          acknowledge: enabled ? 'I understand that a new system is committed without a manual check.' : 'I understand that a new system has to be committed by hand.',
+          transition: {from: enabled ? 'OFF' : 'ON', to: enabled ? 'ON' : 'OFF', caption: 'Auto-commit'}
+        },
+        autoFocus: false, restoreFocus: true, maxWidth: '95vw'
+      }).afterClosed().subscribe(r => {
+      if (!r) {
+        return;
+      }
       this.autoCommitBusy = true;
       this.rpc.setAutoCommit(this.settings, d, enabled).pipe(takeUntil(this.destroy$)).subscribe({
         next: () => {
           d.autoCommit = enabled;
-          this.record(d, enabled ? 'autoCommitOn' : 'autoCommitOff', reason);
+          this.record(d, enabled ? 'autoCommitOn' : 'autoCommitOff', r.reason);
           this.autoCommitBusy = false;
           this.cd.markForCheck();
           this.ctx.detectChanges();
@@ -1188,30 +1254,9 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         error: err => {
           this.autoCommitBusy = false;
           this.ctx.showErrorToast(`Could not change auto-commit: ${err?.message || err}`);
-          revert();
+          this.cd.markForCheck();
         }
       });
-    };
-    if (!enabled) {
-      apply();
-      return;
-    }
-    this.dialog.open<RugixConfirmDialogComponent, RugixConfirmDialogData, RugixConfirmDialogResult>(
-      RugixConfirmDialogComponent, {
-        data: {
-          title: 'Enable auto-commit',
-          message: `"${d.label || d.name}" is committed automatically when it runs a different boot group than the default one after it reconnected. The previous system is then no longer the fallback.`,
-          confirmLabel: 'Enable auto-commit', caution: true,
-          reason: {required: this.settings.security.requireReason},
-          acknowledge: 'I understand that a new system is committed without a manual check.'
-        },
-        autoFocus: false, restoreFocus: true, maxWidth: '95vw'
-      }).afterClosed().subscribe(r => {
-      if (r) {
-        apply(r.reason);
-      } else {
-        revert();
-      }
     });
   }
 
@@ -1322,9 +1367,9 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const base = this.devices.filter(d =>
       (this.statusFilter === 'all' || (this.statusFilter === 'online') === d.active)
       && (!this.healthFilter || d.health === this.healthFilter)
-      && (!this.firmwareFilter || d.firmware === 'outdated'));
+      && (!this.firmwareFilter || d.firmware === 'differs'));
     const list = q ? base.filter(d =>
-      [d.name, d.label, d.hardware.osVersion, d.hardware.model, d.hardware.serial, d.bootFlow, this.channelOf(d), d.activeGroup, d.defaultGroup,
+      [d.name, d.label, d.hardware.osVersion, d.hardware.model, d.hardware.serial, revpiSerial(d.hardware.serial), d.hardware.productId, d.bootFlow, this.channelOf(d), d.activeGroup, d.defaultGroup,
         d.stateStatus, d.apiVersion, d.channel, d.job?.status, d.job?.title, d.active ? 'online' : 'offline']
         .some(v => (v || '').toLowerCase().includes(q))) : base;
     const dir = this.sortDir === 'asc' ? 1 : -1;
@@ -1398,6 +1443,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.auditError = '';
     this.statsLatest = undefined;
     this.statsError = '';
+    this.statsLoading = false;
+    this.jobsLoading = false;
     this.statsGateway = null;
     this.cpuSeries = [];
     this.memSeries = [];
@@ -1611,7 +1658,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         this.cd.markForCheck();
       },
       error: err => {
-        if (this.selectedId === device.id) {
+        if (this.selectedId === device.id && this.statsRange === range) {
           this.statsLoading = false;
           this.statsError = err?.message || 'Gateway statistics could not be loaded.';
           this.cd.markForCheck();
@@ -1783,19 +1830,21 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   /** Start the job, subscribe the gateway to the job's event stream and show progress. */
   private track(device: RugixDevice, title: string, start$: Observable<RugixJobHandle>): void {
-    this.busy.add(device.id);
+    this.busyStart(device.id);
     const startedAt = Date.now() - 5000;
     start$.pipe(
       mergeOnStream(this.rpc, this.settings, device)
     ).subscribe({
       next: handle => {
-        this.busy.delete(device.id);
+        this.busyEnd(device.id);
         this.openJob(device, handle.jobId, title, startedAt);
         this.cd.markForCheck();
       },
       error: err => {
-        this.busy.delete(device.id);
-        this.ctx.showErrorToast(`${title} failed: ${err?.error?.message || err?.message || err}`);
+        this.busyEnd(device.id);
+        const timedOut = err?.status === 504 || /time.?out/i.test(String(err?.error?.message || err?.message || ''));
+        // a device that reboots or goes down while it answers can time out although the command was accepted
+        this.ctx.showErrorToast(`${title} failed: ${err?.error?.message || err?.message || err}${timedOut ? ' – the device did not answer in time. Check the Job log before you try again.' : ''}`);
         this.cd.markForCheck();
       }
     });

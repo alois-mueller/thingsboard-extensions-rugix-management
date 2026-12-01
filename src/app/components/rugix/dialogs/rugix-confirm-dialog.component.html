@@ -5,12 +5,20 @@
 </div>
 <div mat-dialog-content class="rugix-dialog-content">
   @if (data.transition; as t) {
-    <div class="rugix-transition" [class.change]="t.from !== t.to">
+    <div class="rugix-transition" [class.change]="t.from !== transitionTo" [class.version]="t.from.length > 4 || transitionTo.length > 4">
       <span class="caption">{{ t.caption || 'Boot slot' }}</span>
       <span class="slot">{{ t.from }}</span>
       <svg class="tr-arrow" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="slot">{{ t.to }}</span>
+      <span class="slot">{{ transitionTo }}</span>
     </div>
+  }
+  @if (data.choice; as ch) {
+    <mat-form-field appearance="outline" class="rugix-field" subscriptSizing="dynamic">
+      <mat-label>{{ ch.label }}</mat-label>
+      <mat-select name="choice" [(ngModel)]="selected">
+        @for (o of ch.options; track o) { <mat-option [value]="o">{{ o }}{{ o === ch.value ? ' (current)' : '' }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
   }
   @if (data.danger; as dg) {
     <div class="rugix-danger">
@@ -21,8 +29,8 @@
       </div>
     </div>
   }
-  @if (data.message) {
-    <p class="rugix-message">{{ data.message }}</p>
+  @if (messageText) {
+    <p class="rugix-message">{{ messageText }}</p>
   }
   @if (data.checkbox) {
     <div class="rugix-option">
