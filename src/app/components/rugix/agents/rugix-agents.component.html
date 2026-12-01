@@ -576,7 +576,7 @@
             <div class="kv"><span>Boot flow</span><b>{{ d.bootFlow || '—' }}</b></div>
             <div class="kv"><span>Active group</span><b>{{ d.activeGroup || '—' }}</b></div>
             <div class="kv"><span>Default group</span><b>{{ d.defaultGroup || '—' }}</b></div>
-            <div class="kv"><span>Auto-commit</span><b [class.good]="d.autoCommit">{{ d.autoCommit ? 'enabled' : 'disabled' }}</b></div>
+            <div class="kv"><span>Auto-commit</span><b [class.good]="d.autoCommit" [class.bad]="!d.autoCommit">{{ d.autoCommit ? 'enabled' : 'disabled' }}</b></div>
             <div class="kv"><span>Boot groups</span><b>{{ d.bootGroups.join(', ') || '—' }}</b></div>
             <div class="kv"><span>State management</span><b [class.good]="d.stateStatus === 'active'" [class.bad]="d.stateStatus === 'error'">{{ d.stateStatus || '—' }}</b></div>
             @if (d.stateMessage && d.stateStatus === 'error') { <div class="kv"><span>State message</span><b class="bad">{{ d.stateMessage }}</b></div> }
