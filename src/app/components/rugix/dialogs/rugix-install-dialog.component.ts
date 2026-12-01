@@ -206,7 +206,7 @@ export class RugixInstallDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const type = this.isSystem ? OtaUpdateType.FIRMWARE : OtaUpdateType.SOFTWARE;
-    this.otaService.getOtaPackages(new PageLink(100, 0, null, {property: 'createdTime', direction: 'DESC' as any}),
+    this.otaService.getOtaPackages(new PageLink(1000, 0, null, {property: 'createdTime', direction: 'DESC' as any}),
       {ignoreLoading: true}).subscribe({
       next: page => {
         this.packages = (page.data || []).filter(p => p.type === type && !!p.url);

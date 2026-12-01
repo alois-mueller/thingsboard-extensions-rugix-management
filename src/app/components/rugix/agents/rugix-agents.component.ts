@@ -99,6 +99,23 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   pageIndex = 0;
   pageSize = 10;
   busy = new Set<string>();
+  /** Running actions per device: the buttons stay disabled until the last one has answered. */
+  private busyCount = new Map<string, number>();
+
+  private busyStart(id: string): void {
+    this.busyCount.set(id, (this.busyCount.get(id) || 0) + 1);
+    this.busy.add(id);
+  }
+
+  private busyEnd(id: string): void {
+    const n = (this.busyCount.get(id) || 1) - 1;
+    if (n <= 0) {
+      this.busyCount.delete(id);
+      this.busy.delete(id);
+    } else {
+      this.busyCount.set(id, n);
+    }
+  }
   searchOpen = false;
   tabIndex = 0;
 
@@ -225,15 +242,21 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   private syncFleet(): void {
     this.fleetTimer?.unsubscribe();
     this.fleetTimer = undefined;
+    this.fleetGen++;
     if (this.view === 'jobs') {
       this.fleetTimer = timer(0, 30000).subscribe(i => this.loadFleetJobs(i > 0));
     }
   }
 
+  /** Counts the rounds of `loadFleetJobs`: a slow older round must not overwrite a newer one. */
+  private fleetGen = 0;
+
   loadFleetJobs(silent = false): void {
     const devices = [...this.devices];
+    const gen = ++this.fleetGen;
     if (!devices.length) {
       this.fleetJobs = [];
+      this.fleetLoading = false;
       return;
     }
     this.fleetLoading = !silent || !this.fleetJobs.length;
@@ -243,6 +266,9 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       toArray(),
       takeUntil(this.destroy$)
     ).subscribe(parts => {
+      if (gen !== this.fleetGen) {
+        return;
+      }
       this.fleetJobs = ([] as { device: RugixDevice; job: JobGroup }[]).concat(...parts).sort((a, b) => b.job.start - a.job.start);
       this.fleetLoading = false;
       this.fleetPageIndex = Math.min(this.fleetPageIndex, Math.max(0, Math.ceil(this.fleetFiltered.length / this.fleetPageSize) - 1));
@@ -291,7 +317,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   // ---- current job per device (folded from the latest jobEvent of each update)
   private jobStates = new Map<string, RugixJobState>();
-  private jobSeeding = new Set<string>();
+  /** Job id -> time of the last history request (a job without `job-changed` event in the log must not reload on every tick). */
+  private jobSeeding = new Map<string, number>();
 
   private verifyTimers = new Map<string, any>();
   private streamRestarts = new Map<string, { n: number; at: number }>();
@@ -307,10 +334,9 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     }
     d.job = st;
     // we joined in the middle of a job: only progress/output events seen, load the history to learn the title/status
-    if (st?.partial && !this.jobSeeding.has(st.id)) {
-      this.jobSeeding.add(st.id);
+    if (st?.partial && Date.now() - (this.jobSeeding.get(st.id) || 0) > 60000) {
+      this.jobSeeding.set(st.id, Date.now());
       this.rpc.loadJobEvents(this.settings, d, 500, Date.now() - 24 * 3600000).pipe(takeUntil(this.destroy$)).subscribe(events => {
-        this.jobSeeding.delete(st.id);
         let rebuilt: RugixJobState | undefined;
         for (const e of [...events].sort((a, b) => a.ts - b.ts).filter(e => e.jobId === st.id)) {
           rebuilt = foldJobEvent(rebuilt, e);
@@ -852,6 +878,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       d.slots = parseSlots(slotRaw.get(d.id));
       d.apps = mergeApps(d.apps, d.componentList);
       d.commitPending = !!d.activeGroup && !!d.defaultGroup && d.activeGroup !== d.defaultGroup;
+      const pending = this.channelPending.get(d.id);
+      if (pending) {
+        if (d.channel === pending) {
+          this.channelPending.delete(d.id);
+        } else {
+          d.channel = pending;
+        }
+      }
       d.target = channelTarget(this.settings.channels, this.channelOf(d));
       d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
       this.trackJob(d);
@@ -1016,7 +1050,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.rpc.loadChannelConfig(this.settings, this.tenantId).pipe(takeUntil(this.destroy$)).subscribe(cfg => {
       if (cfg) {
         this.settings.channels = cfg.channels;
-        this.settings.defaultChannel = cfg.defaultChannel in cfg.channels ? cfg.defaultChannel : Object.keys(cfg.channels)[0] || '';
+        this.settings.defaultChannel = Object.prototype.hasOwnProperty.call(cfg.channels, cfg.defaultChannel) ? cfg.defaultChannel : Object.keys(cfg.channels)[0] || '';
         this.chSource = 'tenant';
         this.resetDraft();
         this.refreshFirmware();
@@ -1158,10 +1192,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Channel just saved, until the attribute subscription delivers it (the next data update would show the old one). */
+  private channelPending = new Map<string, string>();
+
   private applyChannel(d: RugixDevice, channel: string): void {
     this.channelSaving = true;
     this.rpc.setChannel(this.settings, d, channel).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
+        this.channelPending.set(d.id, channel);
         d.channel = channel;
         d.target = channelTarget(this.settings.channels, channel);
         d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
@@ -1404,6 +1442,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.auditError = '';
     this.statsLatest = undefined;
     this.statsError = '';
+    this.statsLoading = false;
+    this.jobsLoading = false;
     this.statsGateway = null;
     this.cpuSeries = [];
     this.memSeries = [];
@@ -1617,7 +1657,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         this.cd.markForCheck();
       },
       error: err => {
-        if (this.selectedId === device.id) {
+        if (this.selectedId === device.id && this.statsRange === range) {
           this.statsLoading = false;
           this.statsError = err?.message || 'Gateway statistics could not be loaded.';
           this.cd.markForCheck();
@@ -1789,19 +1829,21 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   /** Start the job, subscribe the gateway to the job's event stream and show progress. */
   private track(device: RugixDevice, title: string, start$: Observable<RugixJobHandle>): void {
-    this.busy.add(device.id);
+    this.busyStart(device.id);
     const startedAt = Date.now() - 5000;
     start$.pipe(
       mergeOnStream(this.rpc, this.settings, device)
     ).subscribe({
       next: handle => {
-        this.busy.delete(device.id);
+        this.busyEnd(device.id);
         this.openJob(device, handle.jobId, title, startedAt);
         this.cd.markForCheck();
       },
       error: err => {
-        this.busy.delete(device.id);
-        this.ctx.showErrorToast(`${title} failed: ${err?.error?.message || err?.message || err}`);
+        this.busyEnd(device.id);
+        const timedOut = err?.status === 504 || /time.?out/i.test(String(err?.error?.message || err?.message || ''));
+        // a device that reboots or goes down while it answers can time out although the command was accepted
+        this.ctx.showErrorToast(`${title} failed: ${err?.error?.message || err?.message || err}${timedOut ? ' – the device did not answer in time. Check the Job log before you try again.' : ''}`);
         this.cd.markForCheck();
       }
     });

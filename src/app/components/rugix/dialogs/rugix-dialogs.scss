@@ -12,11 +12,6 @@
     flex: 1 1 0;
   }
 
-  .rugix-dialog-toolbar {
-    min-height: 56px;
-    padding: 0 8px 0 24px;
-  }
-
   .rugix-plain-header {
     display: flex;
     align-items: center;
@@ -79,13 +74,6 @@
     gap: 8px;
     padding: 4px 0 4px 12px;
     border-left: 2px solid rgba(0, 0, 0, .12);
-  }
-
-  .rugix-dialog-title {
-    margin: 0;
-    font-size: 18px;
-    line-height: 1.3;
-    font-weight: 500;
   }
 
   .rugix-dialog-content {
@@ -172,22 +160,6 @@
 
   .rugix-section-title.warn { color: #b71c1c; }
 
-  .rugix-device-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 10px;
-      border-radius: 12px;
-      background: rgba(0, 0, 0, .06);
-      font-size: 13px;
-    }
-  }
-
   .rugix-dialog-actions button[type=submit] .mdc-button__label {
     display: inline-flex;
     align-items: center;
@@ -204,12 +176,6 @@
     border-top-color: rgba(0, 0, 0, .6);
     border-radius: 50%;
     animation: rugix-spin .8s linear infinite;
-  }
-
-  .rugix-fixed {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 12px 16px; border: 1px solid rgba(0, 0, 0, .2); border-radius: 6px; background: #fff;
-    mat-icon { flex: none; color: rgba(0, 0, 0, .54); }
-    .fixed-text { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
   }
 
   .rugix-danger {
@@ -356,4 +322,8 @@
 ::ng-deep .rugix-target-tag {
   display: inline-block; margin-left: 10px; padding: 0 8px; border-radius: 10px; font-size: 11px; line-height: 18px; vertical-align: middle;
   background: rgba(25, 128, 56, .12); color: #146c2e; white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .rugix-grid3, .rugix-grid-sum { grid-template-columns: 1fr !important; }
 }

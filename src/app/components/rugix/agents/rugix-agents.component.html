@@ -34,10 +34,10 @@
         <button mat-icon-button type="button" (click)="refresh()" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
       </div>
       <div class="donuts">
-        <tb-rugix-donut title="Device status" [segments]="overviewStatus" [clickable]="true" (segmentClick)="onStatusSegment($event)"></tb-rugix-donut>
-        <tb-rugix-donut title="Edge OS versions" [segments]="overviewOs"></tb-rugix-donut>
-        <tb-rugix-donut title="Firmware vs. channel" [segments]="overviewFirmware" [clickable]="true" (segmentClick)="onFirmwareSegment($event)"></tb-rugix-donut>
-        <tb-rugix-donut title="Last job" [segments]="overviewJobs"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Device status'" [segments]="overviewStatus" [clickable]="true" (segmentClick)="onStatusSegment($event)"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Edge OS versions'" [segments]="overviewOs"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Firmware vs. channel'" [segments]="overviewFirmware" [clickable]="true" (segmentClick)="onFirmwareSegment($event)"></tb-rugix-donut>
+        <tb-rugix-donut [title]="'Last job'" [segments]="overviewJobs"></tb-rugix-donut>
       </div>
       <div class="alerts-card">
         <div class="donut-title">Recent alerts <span class="alert-count">{{ alerts.length }}</span></div>
@@ -63,11 +63,11 @@
 
   @if (view === 'updates' || view === 'apps') {
     <div class="rugix-toolbar">
-      <span class="rugix-title">{{ view === 'apps' ? 'Rugix Apps' : 'Rugix Updates' }}</span>
+      <span class="rugix-title"><span class="t-pre">Rugix </span>{{ view === 'apps' ? 'Apps' : 'Updates' }}</span>
       <span class="audit-hint fleet-hint">{{ pkgList.length }} {{ pkgList.length === 1 ? 'package' : 'packages' }}</span>
       <span class="flex-1"></span>
       @if (canEditPackages) {
-        <button mat-flat-button color="primary" type="button" (click)="openPackage()"><mat-icon>add</mat-icon><span class="lbl">Add {{ view === 'apps' ? 'app' : 'update' }}</span></button>
+        <button mat-flat-button color="primary" type="button" (click)="openPackage()" [attr.aria-label]="'Add ' + (view === 'apps' ? 'app' : 'update')"><mat-icon>add</mat-icon><span class="lbl">Add {{ view === 'apps' ? 'app' : 'update' }}</span></button>
       }
       <button mat-icon-button type="button" (click)="loadPackages()" [disabled]="pkgLoading" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     </div>
@@ -109,7 +109,7 @@
 
   @if (view === 'channels') {
     <div class="rugix-toolbar">
-      <span class="rugix-title">Rugix Channels</span>
+      <span class="rugix-title"><span class="t-pre">Rugix </span>Channels</span>
       <span class="audit-hint fleet-hint">{{ chDraft.length }} {{ chDraft.length === 1 ? 'channel' : 'channels' }}</span>
       <span class="flex-1"></span>
       @if (canEditChannels) {
@@ -118,7 +118,7 @@
       }
     </div>
     <div class="rugix-table-wrap" tabindex="0">
-      <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged when their update available from the channel target (older or newer).
+      <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged as <i>update available</i> when their version differs from the channel target (older or newer).
         @if (canEditChannels) {
           @if (chSource === 'tenant') { Stored as tenant attribute <code>{{ settings.channelsAttribute }}</code>. } @else { Not saved yet, showing the widget settings – save to store the channels as tenant attribute <code>{{ settings.channelsAttribute }}</code>. }
         } @else {
@@ -160,7 +160,7 @@
       </table>
       @if (canEditChannels) {
         <div class="ch-add">
-          <input class="ch-input" [(ngModel)]="chNew" (keydown.enter)="addChannel()" placeholder="New channel name" aria-label="New channel name" spellcheck="false">
+          <input class="ch-input" [class.invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [attr.aria-invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [(ngModel)]="chNew" (keydown.enter)="addChannel()" placeholder="New channel name" aria-label="New channel name" spellcheck="false">
           <button mat-stroked-button type="button" [disabled]="!!chNameError(chNew.trim().toLowerCase())" (click)="addChannel()"><mat-icon>add</mat-icon>Add channel</button>
           @if (chNew.trim() && chNameError(chNew.trim().toLowerCase()); as err) { <span class="ch-err">{{ err }}</span> }
         </div>
@@ -171,7 +171,7 @@
   @if (view === 'jobs') {
     <!-- same structure as the device table: toolbar, filters, scrolling table, pinned paginator -->
     <div class="rugix-toolbar">
-      <span class="rugix-title">Rugix Jobs</span>
+      <span class="rugix-title"><span class="t-pre">Rugix </span>Jobs</span>
       <span class="audit-hint fleet-hint">{{ fleetFiltered.length }} {{ fleetFiltered.length === 1 ? 'job' : 'jobs' }} in the last {{ fleetDays }} days</span>
       <span class="flex-1"></span>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rugix-search" [class.open]="searchOpen">
@@ -203,7 +203,7 @@
         <thead><tr><th class="lc-time">Started</th><th class="fj-dev">Device</th><th class="fj-job">Job</th><th class="lc-status">Status</th><th class="lc-dur">Duration</th><th class="lc-id">Job ID</th></tr></thead>
         <tbody>
           @for (f of fleetPage; track f.job.id) {
-            <tr class="job-row" tabindex="0" (click)="openDeviceJobs(f)" (keydown.enter)="openDeviceJobs(f)">
+            <tr class="job-row" tabindex="0" (click)="openDeviceJobs(f)" (keydown.enter)="openDeviceJobs(f)" (keydown.space)="$event.preventDefault(); openDeviceJobs(f)">
               <td class="nowrap">{{ fmt(f.job.start, true) }}</td>
               <td class="nowrap"><b>{{ f.device.label || f.device.name }}</b></td>
               <td class="nowrap"><mat-icon class="job-icon">{{ jobIcon(f.job.kind) }}</mat-icon>{{ jt(f.job.title, f.job.kind) || 'Job' }}</td>
@@ -229,7 +229,7 @@
       <span class="flex-1"></span>
       @if (allowed('install') && outdatedGroups.length) {
         @if (outdatedGroups.length === 1) {
-          <button mat-flat-button color="primary" type="button" class="upg-outdated" [matTooltip]="'Upgrade ' + outdatedGroups[0].devices.length + ' ' + (outdatedGroups[0].devices.length === 1 ? 'device' : 'devices') + ' to ' + outdatedGroups[0].target" (click)="openInstall(outdatedGroups[0].devices, 'system')">
+          <button mat-flat-button color="primary" type="button" class="upg-outdated" [attr.aria-label]="'Upgrade ' + outdatedGroups[0].devices.length + ' to ' + outdatedGroups[0].target" [matTooltip]="'Upgrade ' + outdatedGroups[0].devices.length + ' ' + (outdatedGroups[0].devices.length === 1 ? 'device' : 'devices') + ' to ' + outdatedGroups[0].target" (click)="openInstall(outdatedGroups[0].devices, 'system')">
             <mat-icon>download_for_offline</mat-icon><span class="lbl">Upgrade {{ outdatedGroups[0].devices.length }} to {{ outdatedGroups[0].target }}</span>
           </button>
         } @else {
@@ -257,10 +257,10 @@
     } @else {
       <span class="rugix-title">{{ checked.size }} selected</span>
       <span class="flex-1"></span>
-      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" (click)="openInstall(checkedOnline, 'system')">
+      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" aria-label="Upgrade Firmware" (click)="openInstall(checkedOnline, 'system')">
         <mat-icon>download_for_offline</mat-icon><span class="lbl">Upgrade Firmware</span>
       </button>
-      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" (click)="openInstall(checkedOnline, 'app')">
+      <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" aria-label="Install App" (click)="openInstall(checkedOnline, 'app')">
         <mat-icon>apps</mat-icon><span class="lbl">Install App</span>
       </button>
       <button mat-icon-button type="button" (click)="clearSelection()" matTooltip="Clear selection" aria-label="Clear selection"><mat-icon>close</mat-icon></button>
@@ -327,7 +327,7 @@
               <span class="status" [class]="statusClass(d)" [matTooltip]="d.active ? (d.stateSince ? 'Online since ' + fmt(d.stateSince) : '') : (d.lastSeen ? 'Offline since ' + fmt(d.lastSeen) : '')" matTooltipPosition="above" matTooltipClass="rugix-tip"><span class="dot"></span><span class="st-text">{{ d.active ? 'Online' : 'Offline' }}</span></span>
               @if (!d.active && d.lastSeen) { <div class="sub">{{ ago(d.lastSeen) }}</div> }
             </td>
-            <td class="nowrap">{{ d.hardware.osVersion || '—' }}</td>
+            <td class="nowrap c-os">{{ d.hardware.osVersion || '—' }}</td>
             <td class="c-l3">
               <span class="groups" [class.mismatch]="d.commitPending" [matTooltip]="d.commitPending ? 'Active group ' + d.activeGroup + ', default group ' + d.defaultGroup + ' – commit pending' : ''" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.activeGroup || '—' }}@if (d.defaultGroup) { / {{ d.defaultGroup }} }</span>
             </td>
@@ -546,6 +546,7 @@
               <div class="kv"><span>Architecture</span><b>{{ d.hardware.arch || '—' }}</b></div>
             </div>
             </div>
+          }
             <div class="group-box">
             <div class="group-title">Firmware</div>
             <div class="tab-body grid tight">
@@ -559,7 +560,6 @@
               <div class="kv"><span>PiControl</span><b>{{ d.hardware.picontrol || '—' }}</b></div>
             </div>
             </div>
-          }
           <div class="group-box">
             <div class="group-title">Daemon Capabilities</div>
             <div class="tab-body grid tight">
@@ -643,11 +643,12 @@
               <button mat-stroked-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'app')"><mat-icon>add</mat-icon>Install App</button>
               <button mat-stroked-button [disabled]="blocked(d, 'install', 'app_lifecycle')" (click)="garbageCollectApps(d)"><mat-icon>cleaning_services</mat-icon>Clean up all apps</button>
             </div>
+            <div class="rugix-table-wrap inner-wrap" tabindex="0">
             <table class="rugix-table compact apps-table">
               <thead><tr><th class="w-exp"><span class="sr-only">Expand</span></th><th>App</th><th>Version</th><th>Generation</th><th>Status</th><th class="c-md">Orchestrator</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 @for (a of d.apps; track a.name) {
-                  <tr class="job-row" [class.open]="isAppOpen(d, a)" tabindex="0" (click)="toggleApp(d, a)" (keydown.enter)="toggleApp(d, a)">
+                  <tr class="job-row" [class.open]="isAppOpen(d, a)" tabindex="0" (click)="toggleApp(d, a)" (keydown.enter)="toggleApp(d, a)" (keydown.space)="$event.preventDefault(); toggleApp(d, a)">
                     <td class="w-exp"><mat-icon>{{ isAppOpen(d, a) ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                     <td><b>{{ a.name }}</b></td>
                     <td class="nowrap">{{ a.version || '—' }}</td>
@@ -708,6 +709,7 @@
                 }
               </tbody>
             </table>
+            </div>
           </div>
         }
 
@@ -830,7 +832,7 @@
                   <thead><tr><th class="w-exp"><span class="sr-only">Expand</span></th><th class="lc-time">Started</th><th>Job</th><th class="lc-status">Status</th><th class="lc-dur">Duration</th><th class="lc-id">Job ID</th></tr></thead>
                   <tbody>
                     @for (j of jobPage; track j.id; let i = $index) {
-                      <tr class="job-row" [class.open]="jobOpen(j)" (click)="toggleJob(j)">
+                      <tr class="job-row" [class.open]="jobOpen(j)" tabindex="0" (click)="toggleJob(j)" (keydown.enter)="toggleJob(j)" (keydown.space)="$event.preventDefault(); toggleJob(j)">
                         <td class="w-exp"><mat-icon>{{ jobOpen(j) ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                         <td class="nowrap">{{ fmt(j.start, true) }}</td>
                         <td class="nowrap"><mat-icon class="job-icon">{{ jobIcon(j.kind) }}</mat-icon>{{ jt(j.title, j.kind) || 'Job' }}</td>

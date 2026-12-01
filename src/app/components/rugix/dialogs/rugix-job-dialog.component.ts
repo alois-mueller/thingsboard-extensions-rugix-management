@@ -51,8 +51,12 @@ export class RugixJobDialogComponent implements OnInit, OnDestroy {
       exhaustMap(() => this.rpc.loadJobEvents(this.data.settings, this.data.device, 500, since)),
       takeWhile(() => !this.done, true)
     ).subscribe(events => {
-      // oldest first, only this job
-      this.events = events.filter(e => !e.jobId || e.jobId === this.data.jobId).sort((a, b) => a.ts - b.ts);
+      // oldest first, only this job; an empty answer (failed poll) keeps the log that is already shown
+      const own = events.filter(e => e.jobId === this.data.jobId).sort((a, b) => a.ts - b.ts);
+      if (!own.length && this.events.length) {
+        return;
+      }
+      this.events = own;
       this.recompute();
       this.cd.markForCheck();
     });
