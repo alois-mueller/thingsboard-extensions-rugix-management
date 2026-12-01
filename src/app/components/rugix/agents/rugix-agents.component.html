@@ -542,7 +542,7 @@
               <div class="kv"><span>Model</span><b>{{ d.hardware.model || '—' }}</b></div>
               <div class="kv"><span>Serial number</span>
                 @if (d.hardware.serial) {
-                  <b class="idrow"><span class="mono">{{ revpiSerial(d.hardware.serial) }}</span>
+                  <b class="idrow"><span class="id-text" [matTooltip]="revpiSerial(d.hardware.serial)" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ revpiSerial(d.hardware.serial) }}</span>
                     <button mat-icon-button type="button" class="copy-btn" aria-label="Copy serial number" matTooltip="Copy" (click)="copy(revpiSerial(d.hardware.serial))"><mat-icon>{{ copied === revpiSerial(d.hardware.serial) ? 'check' : 'content_copy' }}</mat-icon></button></b>
                 } @else { <b>—</b> }
               </div>
@@ -616,7 +616,7 @@
               <div class="kv"><span>Created on</span><b>{{ createdTimes.get(d.id) ? fmt(createdTimes.get(d.id)) : '—' }}</b></div>
               <div class="kv"><span>Age</span><b>{{ createdTimes.get(d.id) ? ago(createdTimes.get(d.id)).replace(' ago', '') : '—' }}</b></div>
               <div class="kv"><span>Device ID</span>
-                <b class="idrow"><span class="mono" [matTooltip]="d.id" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.id.slice(0, 8) }}…</span>
+                <b class="idrow"><span class="id-text" [matTooltip]="d.id" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.id }}</span>
                   <button mat-icon-button type="button" class="copy-btn" aria-label="Copy device ID" matTooltip="Copy" (click)="copy(d.id)"><mat-icon>{{ copied === d.id ? 'check' : 'content_copy' }}</mat-icon></button></b>
               </div>
             </div>

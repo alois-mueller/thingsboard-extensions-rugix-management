@@ -361,8 +361,10 @@
   .bg-reboot { height: 34px; mat-icon { margin-right: 4px; } }
   .jb-fail { padding: 2px 0 4px 30px; font-size: 13px; }
   .jb-head mat-icon { flex: none; width: 22px; height: 22px; font-size: 22px; }
-  .idrow { display: flex; align-items: center; gap: 4px; }
-  .copy-btn { width: 28px; height: 28px; padding: 2px; mat-icon { width: 16px; height: 16px; font-size: 16px; } }
+  // value with a copy button (serial number, device id): same text style as the other values, the button does not make the row taller
+  .idrow { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 20px; }
+  .kv .idrow .id-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; color: inherit; }
+  .copy-btn { flex: none; width: 28px; height: 28px; padding: 2px; margin: -6px 0; mat-icon { width: 16px; height: 16px; font-size: 16px; } }
   .kv b.mono { font: 12px/18px 'Roboto Mono', monospace; word-break: break-all; }
   .jb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 32px; .spin { margin-right: 2px; } }
   .jb-bar { height: 6px; margin-top: 6px; border-radius: 3px; background: rgba(0, 0, 0, .12); overflow: hidden; span { display: block; height: 100%; background: #1565c0; transition: width .4s; } }
