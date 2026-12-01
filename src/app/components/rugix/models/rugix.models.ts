@@ -288,7 +288,7 @@ export interface RugixDevice {
   channel?: string;
   /** Edge OS version the channel targets and how the device compares to it. */
   target?: string;
-  firmware?: 'current' | 'outdated' | 'ahead' | 'unknown';
+  firmware?: 'current' | 'differs' | 'unknown';
   slots: RugixSlot[];
   components: any;
   componentList: RugixComponent[];

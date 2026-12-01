@@ -555,10 +555,20 @@ export function compareVersions(a: string | undefined, b: string | undefined): n
   return 0;
 }
 
-/** Firmware state of a device relative to the version its release channel targets. */
-export function firmwareState(current: string | undefined, target: string | undefined): 'current' | 'outdated' | 'ahead' | 'unknown' {
-  const c = compareVersions(current, target);
-  return c === null ? 'unknown' : (c < 0 ? 'outdated' : (c > 0 ? 'ahead' : 'current'));
+/** Version text without a leading `v` and case, for the equality check. */
+function plainVersion(v: string): string {
+  return v.trim().replace(/^v(?=\d)/i, '').toLowerCase();
+}
+
+/**
+ * Firmware state of a device relative to the version its release channel targets. Any difference counts as an update
+ * (`differs`), whether the device runs an older or a newer version: the channel decides what a device should run.
+ */
+export function firmwareState(current: string | undefined, target: string | undefined): 'current' | 'differs' | 'unknown' {
+  if (!current || !target) {
+    return 'unknown';
+  }
+  return compareVersions(current, target) === 0 || plainVersion(current) === plainVersion(target) ? 'current' : 'differs';
 }
 
 /** Valid release channel name (also used by the Channels view). */

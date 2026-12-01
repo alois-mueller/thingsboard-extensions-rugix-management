@@ -396,7 +396,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   get fleetSummary(): { online: number; offline: number; error: number; warning: number; healthy: number; outdated: number } {
     const c = {online: 0, offline: 0, error: 0, warning: 0, healthy: 0, outdated: 0};
     for (const d of this.devices) {
-      if (d.firmware === 'outdated') { c.outdated++; }
+      if (d.firmware === 'differs') { c.outdated++; }
       if (d.active) { c.online++; } else { c.offline++; }
       if (d.health === 'error') { c.error++; } else if (d.health === 'warning') { c.warning++; } else if (d.health === 'healthy') { c.healthy++; }
     }
@@ -436,7 +436,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   onFirmwareSegment(key: string): void {
     this.clearFilters();
     this.search = '';
-    this.firmwareFilter = key === 'outdated';
+    this.firmwareFilter = key === 'differs';
     this.setView('devices');
   }
 
@@ -450,7 +450,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const alerts: FleetAlert[] = [];
     const os = new Map<string, number>();
     const jobs = {succeeded: 0, running: 0, failed: 0, none: 0};
-    const fw = {current: 0, outdated: 0, ahead: 0, unknown: 0};
+    const fw = {current: 0, differs: 0, unknown: 0};
     const push = (d: RugixDevice, severity: 'error' | 'warning', category: string, message: string, ts?: number) =>
       alerts.push({severity, category, deviceId: d.id, device: d.label || d.name, message, ts});
     for (const d of this.devices) {
@@ -500,8 +500,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     if (rest) { this.overviewOs.push({key: 'other', label: 'Other', value: rest, color: OFF}); }
     this.overviewFirmware = [
       {key: 'current', label: 'Current', value: fw.current, color: OK},
-      {key: 'outdated', label: 'Outdated', value: fw.outdated, color: WARN},
-      {key: 'ahead', label: 'Ahead', value: fw.ahead, color: '#2f6fd1'},
+      {key: 'differs', label: 'Version differs', value: fw.differs, color: WARN},
       {key: 'unknown', label: 'No target', value: fw.unknown, color: OFF}
     ];
     this.overviewJobs = [
@@ -935,11 +934,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   }
   hashParts = hashParts;
 
-  /** Online devices that run an older version than their channel target, grouped by target version. */
+  /** Online devices whose version differs from their channel target, grouped by target version. */
   get outdatedGroups(): { target: string; channels: string; devices: RugixDevice[] }[] {
     const map = new Map<string, RugixDevice[]>();
     for (const d of this.devices) {
-      if (d.active && d.firmware === 'outdated' && d.target) {
+      if (d.active && d.firmware === 'differs' && d.target) {
         map.set(d.target, [...(map.get(d.target) || []), d]);
       }
     }
@@ -1045,7 +1044,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   /** Devices following a channel, and how many of them are outdated. */
   channelStats(name: string): { devices: number; outdated: number; current: number } {
     const list = this.devices.filter(d => this.channelOf(d) === name);
-    return {devices: list.length, outdated: list.filter(d => d.firmware === 'outdated').length, current: list.filter(d => d.firmware === 'current').length};
+    return {devices: list.length, outdated: list.filter(d => d.firmware === 'differs').length, current: list.filter(d => d.firmware === 'current').length};
   }
 
   addChannel(): void {
@@ -1322,7 +1321,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const base = this.devices.filter(d =>
       (this.statusFilter === 'all' || (this.statusFilter === 'online') === d.active)
       && (!this.healthFilter || d.health === this.healthFilter)
-      && (!this.firmwareFilter || d.firmware === 'outdated'));
+      && (!this.firmwareFilter || d.firmware === 'differs'));
     const list = q ? base.filter(d =>
       [d.name, d.label, d.hardware.osVersion, d.hardware.model, d.hardware.serial, d.bootFlow, this.channelOf(d), d.activeGroup, d.defaultGroup,
         d.stateStatus, d.apiVersion, d.channel, d.job?.status, d.job?.title, d.active ? 'online' : 'offline']
