@@ -582,8 +582,8 @@
             @if (d.stateMessage && d.stateStatus === 'error') { <div class="kv"><span>State message</span><b class="bad">{{ d.stateMessage }}</b></div> }
             <div class="kv"><span>Data partition</span><b>{{ d.dataPartition || '—' }}</b></div>
             <div class="kv"><span>Active slot</span><b>{{ slotCount(d) }}</b></div>
-            <div class="kv"><span>Components consistent</span>
-              <b [class.good]="d.componentsConsistent === true" [class.bad]="d.componentsConsistent === false">{{ d.componentsConsistent === undefined ? '—' : (d.componentsConsistent ? 'yes' : 'no') }}</b></div>
+            <div class="kv"><span>Components</span>
+              <b [class.good]="d.componentsConsistent === true" [class.bad]="d.componentsConsistent === false">{{ d.componentsConsistent === undefined ? '—' : (d.componentsConsistent ? 'consistent' : 'inconsistent') }}</b></div>
           </div>
           </div>
           @if (d.bootGroups.length) {
