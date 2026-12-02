@@ -97,7 +97,11 @@ export class RugixRpcService {
    */
   startJobStream(settings: RugixWidgetSettings, device: RugixDevice, jobId: string): Observable<any> {
     return this.resolveGateway(settings, device.id).pipe(
-      mergeMap(gateway => this.profileName(gateway).pipe(
+      // The gateway registers the device with this type if the stream delivers its first data (the gateway keeps the type
+      // of the first registration): it has to be the profile of the Rugix device, not the one of the gateway.
+      mergeMap(gateway => this.deviceService.getDevice(device.id, {ignoreLoading: true, ignoreErrors: true}).pipe(
+        mergeMap(rugixDevice => this.profileName(rugixDevice)),
+        catchError(() => this.profileName(gateway)),
         mergeMap(gatewayType => this.deviceService.sendOneWayRpcCommand(gateway.id.id, {
           method: settings.sse.rpcMethod,
           params: {
