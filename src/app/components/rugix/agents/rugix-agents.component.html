@@ -554,6 +554,20 @@
         </div>
       }
 
+      @let tasks = tasksOf(d);
+      <div class="tasks-card" aria-label="Tasks">
+        <div class="tasks-head"><mat-icon>task_alt</mat-icon>Tasks@if (tasks.length) { <span class="task-count">{{ tasks.length }}</span> }</div>
+        @for (t of tasks; track t.id) {
+          <div class="task-row">
+            <mat-icon class="task-icon">{{ t.icon }}</mat-icon>
+            <div class="task-text"><b>{{ t.title }}</b><span class="sub">{{ t.detail }}</span></div>
+            <button mat-flat-button color="primary" type="button" [disabled]="t.blocked || busy.has(d.id)" (click)="runTask(d, t)">{{ t.button }}</button>
+          </div>
+        } @empty {
+          <div class="task-empty">No open tasks – firmware and apps match the channel target.</div>
+        }
+      </div>
+
       <div class="tabbar-wrap">
         @if (tabCanLeft) {
           <button type="button" class="tab-arrow left" aria-label="Scroll left" (click)="scrollTabs(-1, bar)"><mat-icon>chevron_left</mat-icon></button>

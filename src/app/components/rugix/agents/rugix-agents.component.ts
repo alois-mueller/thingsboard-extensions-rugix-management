@@ -51,6 +51,18 @@ interface FleetAlert {
   ts?: number;
 }
 
+/** An open task of a device (shown on the details page with a button that starts it). */
+interface DeviceTask {
+  id: string;
+  icon: string;
+  title: string;
+  detail: string;
+  button: string;
+  kind: 'firmware' | 'app-update' | 'app-start';
+  app?: RugixApp;
+  blocked: boolean;
+}
+
 interface JobGroup {
   id: string;
   title: string;
@@ -1795,6 +1807,45 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   }
 
   // ------------------------------------------------------------------ actions
+
+  /** Open tasks of a device: firmware upgrade to the channel target, app updates, apps that are not running. */
+  tasksOf(d: RugixDevice): DeviceTask[] {
+    const tasks: DeviceTask[] = [];
+    const install = this.blocked(d, 'install');
+    if (d.firmware === 'differs' && d.target) {
+      tasks.push({id: 'firmware', icon: 'download_for_offline', kind: 'firmware', button: 'Upgrade Firmware', blocked: install,
+        title: `Upgrade firmware to ${d.target}`,
+        detail: `Edge OS ${d.hardware.osVersion || '—'} → ${d.target} (${this.channelOf(d)} channel)`});
+    }
+    for (const a of d.apps) {
+      if (a.versionState === 'differs' && a.target) {
+        tasks.push({id: 'app-update:' + a.name, icon: 'apps', kind: 'app-update', app: a, button: 'Update App', blocked: install,
+          title: `Update ${a.name} to ${a.target}`,
+          detail: `${a.version || '—'} → ${a.target} (${this.channelOf(d)} channel)`});
+      }
+      const st = appStatusLabel(a.status);
+      if (st === 'stopped' || st === 'failed') {
+        tasks.push({id: 'app-start:' + a.name, icon: 'play_arrow', kind: 'app-start', app: a, button: 'Start App',
+          blocked: this.blocked(d, 'install', 'app_lifecycle'),
+          title: `Start ${a.name}`,
+          detail: `The app is ${st}${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`});
+      }
+    }
+    return tasks;
+  }
+
+  runTask(d: RugixDevice, t: DeviceTask): void {
+    if (t.blocked) {
+      return;
+    }
+    if (t.kind === 'firmware') {
+      this.openInstall([d], 'system');
+    } else if (t.kind === 'app-update' && t.app) {
+      this.updateApp(d, t.app);
+    } else if (t.kind === 'app-start' && t.app) {
+      this.runAppAction(d, t.app, 'appStart', 'Start');
+    }
+  }
 
   /** Quick update of one app to the version its release channel targets. */
   updateApp(d: RugixDevice, a: RugixApp): void {
