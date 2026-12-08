@@ -133,6 +133,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   tabIndex = 0;
 
   private readonly destroy$ = new Subject<void>();
+  private staleTimer: any;
 
   // ---- app generations (GET /api/apps/{app} via the gateway RPC "appInfo")
   appOpen = new Set<string>();
@@ -531,6 +532,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         }
       }
       if (this.isJobStale(d)) {
+        if (d.active) { raise('warning'); }
         push(d, 'warning', 'job', `Job ${jobLabel(d.job.title, d.job.kind)} reported no progress for ${Math.round(RugixAgentsComponent.STALE_JOB_MS / 60000)} min`.replace('  ', ' '), d.job.ts);
       }
       if (d.job?.status === 'failed' && Date.now() - d.job.ts < RugixAgentsComponent.FAILED_JOB_RELEVANT_MS) {
@@ -863,6 +865,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.view = RugixAgentsComponent.lastView.get(this.widgetKey) || (this.settings.defaultView === 'devices' ? 'devices' : 'overview');
     this.syncFleet();
     this.onDataUpdated();
+    // a job turns "stale" with the passing of time, without any new data: re-evaluate once a minute
+    this.staleTimer = setInterval(() => { this.computeOverview(); this.cd.markForCheck(); }, 60000);
     this.loadChannels();
     this.loadPackages();
     setTimeout(() => this.centerView(false), 300);
@@ -870,6 +874,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearInterval(this.arrowTimer);
+    clearInterval(this.staleTimer);
     this.verifyTimers.forEach(t => clearTimeout(t));
     clearTimeout(this.jobsReloadTimer);
     this.fleetTimer?.unsubscribe();
