@@ -155,6 +155,38 @@
                 }
               </td>
             </tr>
+            <tr class="static-row ch-apps-row">
+              <td colspan="7">
+                <div class="ch-apps">
+                  <span class="ch-apps-title"><mat-icon>apps</mat-icon>App targets</span>
+                  @for (r of appRows(c.name); track r.app) {
+                    <span class="ch-app">
+                      <b>{{ r.app }}</b>
+                      @if (canEditChannels) {
+                        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
+                          <mat-select [(ngModel)]="r.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + r.app + ' in ' + c.name" placeholder="No target" [name]="'a-' + c.name + '-' + r.app">
+                            <mat-option value="">No target</mat-option>
+                            @for (v of appVersionOptions(r.app, r.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+                          </mat-select>
+                        </mat-form-field>
+                        <button mat-icon-button type="button" (click)="removeAppTarget(r)" [attr.aria-label]="'Remove target of ' + r.app + ' in ' + c.name" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                      } @else {
+                        <span>{{ r.version || '—' }}</span>
+                      }
+                    </span>
+                  } @empty {
+                    <span class="sub">No app targets – apps are not checked against this channel.</span>
+                  }
+                  @if (canEditChannels && appChoices(c.name).length) {
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select ch-app-add">
+                      <mat-select [ngModel]="chAppNew[c.name] || ''" (ngModelChange)="chAppNew[c.name] = $event; addAppTarget(c.name)" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app" [name]="'new-' + c.name">
+                        @for (n of appChoices(c.name); track n) { <mat-option [value]="n">{{ n }}</mat-option> }
+                      </mat-select>
+                    </mat-form-field>
+                  }
+                </div>
+              </td>
+            </tr>
           }
         </tbody>
       </table>
@@ -315,6 +347,7 @@
                     @if (d.commitPending) { <mat-icon class="warn-icon commit-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Commit pending – running a non-default system. Commit to keep it, otherwise the device falls back on next boot.">warning</mat-icon> }
                     @if (d.insecure) { <mat-icon class="warn-icon insecure-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Rugix Ctrl security bypasses enabled (development only)">warning</mat-icon> }
                     @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">download_for_offline</mat-icon> }
+                    @if (d.appsOutdated) { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'App update available: ' + outdatedAppsText(d)">apps</mat-icon> }
                   </div>
                   @if (d.hardware.serial) { <div class="sub dev-name serial" [class.has-job]="isJobActive(d)">{{ revpiSerial(d.hardware.serial) }}</div> }
                   @else if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }
@@ -657,7 +690,7 @@
                   <tr class="job-row" [class.open]="isAppOpen(d, a)" tabindex="0" (click)="toggleApp(d, a)" (keydown.enter)="toggleApp(d, a)" (keydown.space)="$event.preventDefault(); toggleApp(d, a)">
                     <td class="w-exp"><mat-icon>{{ isAppOpen(d, a) ? 'expand_less' : 'expand_more' }}</mat-icon></td>
                     <td><b>{{ a.name }}</b></td>
-                    <td class="nowrap">{{ a.version || '—' }}</td>
+                    <td class="nowrap">{{ a.version || '—' }}@if (a.versionState === 'differs') { <span class="pill warn" [matTooltip]="channelOf(d) + ' channel targets ' + a.target">update available</span> } @else if (a.versionState === 'current') { <span class="pill ok" [matTooltip]="'Matches the ' + channelOf(d) + ' channel target'">up to date</span> }</td>
                     <td>{{ a.generation ?? '—' }}</td>
                     <td><span class="pill" [class.ok]="appStatusLabel(a.status) === 'running'" [class.warn]="appStatusLabel(a.status) === 'unhealthy'" [class.err]="appStatusLabel(a.status) === 'failed' || appStatusLabel(a.status) === 'stopped'" [matTooltip]="appStatusMessage(a.status)">{{ appStatusLabel(a.status) }}</span></td>
                     <td class="c-md">{{ a.orchestrator || '—' }}</td>

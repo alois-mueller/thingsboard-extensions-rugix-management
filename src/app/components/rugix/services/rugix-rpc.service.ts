@@ -19,7 +19,9 @@ import {
   RugixSystemAction,
   RugixWidgetSettings
 } from '../models/rugix.models';
-import { parseAppInfo, parseJobEvent, parseMachineStat, uuidv4 } from '../models/rugix-parse';
+import { parseAppInfo, parseJobEvent, parseMachineStat, sanitizeAppTargets, uuidv4 } from '../models/rugix-parse';
+
+interface AppTargets { [channel: string]: { [app: string]: string } }
 
 export interface RugixJobHandle {
   jobId: string;
@@ -241,7 +243,7 @@ export class RugixRpcService {
   }
 
   /** Channel configuration stored as tenant server attribute (`null` when not stored or not readable). */
-  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string } | null> {
+  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string; apps: AppTargets } | null> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.getEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [settings.channelsAttribute], {ignoreLoading: true, ignoreErrors: true}).pipe(
       map(attrs => {
@@ -249,13 +251,14 @@ export class RugixRpcService {
         if (typeof v === 'string') {
           try { v = JSON.parse(v); } catch { v = null; }
         }
-        return v && typeof v === 'object' && v.channels && typeof v.channels === 'object' ? {channels: v.channels, defaultChannel: v.defaultChannel} : null;
+        return v && typeof v === 'object' && v.channels && typeof v.channels === 'object'
+          ? {channels: v.channels, defaultChannel: v.defaultChannel, apps: sanitizeAppTargets(v.apps)} : null;
       }),
       catchError(() => of(null))
     );
   }
 
-  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string }): Observable<any> {
+  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string; apps?: AppTargets }): Observable<any> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.saveEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [{key: settings.channelsAttribute, value: config}]);
   }

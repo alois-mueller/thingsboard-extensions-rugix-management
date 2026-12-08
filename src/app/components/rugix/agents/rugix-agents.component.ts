@@ -26,7 +26,7 @@ import {
 } from '../models/rugix.models';
 import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState, RugixJobStatus } from '../models/rugix.models';
 import { RugixDonutSegment } from '../charts/rugix-donut.component';
-import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
+import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, appTarget, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
 import { REVPI_ICON, RUGIX_LOGO } from '../models/rugix-icons';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 import {
@@ -505,6 +505,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         if (d.componentsConsistent === false) {
           raise('warning'); push(d, 'warning', 'components', 'Component set is inconsistent');
         }
+        for (const a of d.apps) {
+          const st = appStatusLabel(a.status);
+          if (st === 'failed') {
+            raise('error'); push(d, 'error', 'apps', `App ${a.name} failed${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`);
+          } else if (st === 'unhealthy' || st === 'stopped') {
+            raise('warning'); push(d, 'warning', 'apps', `App ${a.name} is ${st}${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`);
+          }
+        }
         if (d.commitPending) {
           raise('warning');
           push(d, 'warning', 'update', `Running boot group ${d.activeGroup}, default is ${d.defaultGroup} – commit pending`);
@@ -903,8 +911,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
           d.channel = pending;
         }
       }
-      d.target = channelTarget(this.settings.channels, this.channelOf(d));
-      d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+      this.updateTargets(d);
       this.trackJob(d);
       return d;
     }).sort((a, b) => (a.label || a.name).localeCompare(b.label || b.name));
@@ -1044,6 +1051,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   // ---- Channels view (config stored as tenant attribute)
   chDraft: { name: string; version: string }[] = [];
+  /** App target versions of the draft: one row per channel and app. */
+  chApps: { channel: string; app: string; version: string }[] = [];
+  /** App picked in the "add app" select of a channel (cleared after adding). */
+  chAppNew: { [channel: string]: string } = {};
   chDefault = '';
   chNew = '';
   chDirty = false;
@@ -1067,6 +1078,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.rpc.loadChannelConfig(this.settings, this.tenantId).pipe(takeUntil(this.destroy$)).subscribe(cfg => {
       if (cfg) {
         this.settings.channels = cfg.channels;
+        this.settings.appTargets = cfg.apps;
         this.settings.defaultChannel = Object.prototype.hasOwnProperty.call(cfg.channels, cfg.defaultChannel) ? cfg.defaultChannel : Object.keys(cfg.channels)[0] || '';
         this.chSource = 'tenant';
         this.resetDraft();
@@ -1075,10 +1087,26 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Firmware and app versions of a device compared with the targets of its release channel. */
+  private updateTargets(d: RugixDevice): void {
+    const channel = this.channelOf(d);
+    d.target = channelTarget(this.settings.channels, channel);
+    d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+    for (const a of d.apps) {
+      a.target = appTarget(this.settings.appTargets, channel, a.name);
+      a.versionState = a.target ? firmwareState(a.version, a.target) : 'unknown';
+    }
+    d.appsOutdated = d.apps.filter(a => a.versionState === 'differs').length;
+  }
+
+  /** Apps of a device whose version differs from the channel target, for tooltips. */
+  outdatedAppsText(d: RugixDevice): string {
+    return d.apps.filter(a => a.versionState === 'differs').map(a => `${a.name} ${a.version || '?'} → ${a.target}`).join(', ');
+  }
+
   private refreshFirmware(): void {
     for (const d of this.devices) {
-      d.target = channelTarget(this.settings.channels, this.channelOf(d));
-      d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+      this.updateTargets(d);
     }
     this.computeOverview();
     this.cd.markForCheck();
@@ -1087,6 +1115,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   resetDraft(): void {
     this.chDraft = Object.entries(this.settings.channels).map(([name, version]) => ({name, version: version || ''}));
+    this.chApps = [];
+    for (const [channel, apps] of Object.entries(this.settings.appTargets || {})) {
+      Object.entries(apps).forEach(([app, version]) => this.chApps.push({channel, app, version}));
+    }
+    this.chAppNew = {};
     this.chDefault = this.settings.defaultChannel;
     this.chDirty = false;
     this.chNew = '';
@@ -1111,6 +1144,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   removeChannel(name: string): void {
     this.chDraft = this.chDraft.filter(c => c.name !== name);
+    this.chApps = this.chApps.filter(r => r.channel !== name);
     if (this.chDefault === name) { this.chDefault = this.chDraft[0]?.name || ''; }
     this.chDirty = true;
   }
@@ -1122,12 +1156,49 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return this.chDraft.some(c => c.name === name) ? 'Channel exists' : '';
   }
 
+  appRows(channel: string): { channel: string; app: string; version: string }[] {
+    return this.chApps.filter(r => r.channel === channel);
+  }
+
+  /** Apps that can still get a target in a channel: the ones running on devices that are not set there yet. */
+  appChoices(channel: string): string[] {
+    const used = new Set(this.appRows(channel).map(r => r.app));
+    const names = new Set<string>();
+    this.devices.forEach(d => d.apps.forEach(a => names.add(a.name)));
+    return Array.from(names).filter(n => !used.has(n)).sort((a, b) => a.localeCompare(b));
+  }
+
+  addAppTarget(channel: string): void {
+    const app = this.chAppNew[channel];
+    if (!app || this.appRows(channel).some(r => r.app === app)) {
+      return;
+    }
+    this.chApps = [...this.chApps, {channel, app, version: ''}];
+    this.chAppNew = {...this.chAppNew, [channel]: ''};
+    this.chDirty = true;
+  }
+
+  removeAppTarget(row: { channel: string; app: string }): void {
+    this.chApps = this.chApps.filter(r => r !== row);
+    this.chDirty = true;
+  }
+
+  /** Versions offered for an app: the software packages named like the app, otherwise all software versions. */
+  appVersionOptions(app: string, current: string): string[] {
+    const sw = this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && p.version);
+    const own = sw.filter(p => p.title === app || p.tag === app);
+    const set = new Set((own.length ? own : sw).map(p => p.version));
+    const list = Array.from(set).sort((a, b) => compareVersions(b, a) || 0);
+    return current && !list.includes(current) ? [current, ...list] : list;
+  }
+
   chVersionInvalid(v: string): boolean {
     return !!v.trim() && compareVersions(v, v) === null;
   }
 
   get chValid(): boolean {
-    return this.chDraft.length > 0 && this.chDraft.some(c => c.name === this.chDefault) && !this.chDraft.some(c => this.chVersionInvalid(c.version));
+    return this.chDraft.length > 0 && this.chDraft.some(c => c.name === this.chDefault) && !this.chDraft.some(c => this.chVersionInvalid(c.version))
+      && !this.chApps.some(r => this.chVersionInvalid(r.version));
   }
 
   saveChannels(): void {
@@ -1136,11 +1207,16 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     }
     const channels: { [name: string]: string } = {};
     this.chDraft.forEach(c => channels[c.name] = c.version.trim());
-    const config = {channels, defaultChannel: this.chDefault};
+    const apps: { [channel: string]: { [app: string]: string } } = {};
+    this.chApps.filter(r => r.version.trim() && Object.prototype.hasOwnProperty.call(channels, r.channel)).forEach(r => {
+      (apps[r.channel] = apps[r.channel] || {})[r.app] = r.version.trim();
+    });
+    const config = {channels, defaultChannel: this.chDefault, apps};
     this.chSaving = true;
     this.rpc.saveChannelConfig(this.settings, this.tenantId, config).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
         this.settings.channels = channels;
+        this.settings.appTargets = apps;
         this.settings.defaultChannel = this.chDefault;
         this.chSource = 'tenant';
         this.chSaving = false;
@@ -1218,8 +1294,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       next: () => {
         this.channelPending.set(d.id, channel);
         d.channel = channel;
-        d.target = channelTarget(this.settings.channels, channel);
-        d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+        this.updateTargets(d);
         this.channelSaving = false;
         this.computeOverview();
         this.cd.markForCheck();

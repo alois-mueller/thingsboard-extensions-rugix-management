@@ -20,6 +20,8 @@ export interface RugixWidgetSettings {
   channels: { [channel: string]: string };
   /** Channel of devices without a `channel` attribute. */
   defaultChannel: string;
+  /** App target versions per release channel: channel name → app name → version. */
+  appTargets: { [channel: string]: { [app: string]: string } };
   /** Tenant server attribute holding the channels edited in the Channels view (overrides `channels` / `defaultChannel`). */
   channelsAttribute: string;
 }
@@ -176,6 +178,7 @@ export const DEFAULT_RUGIX_SETTINGS: RugixWidgetSettings = {
   security: {requireHttps: true, requireReason: false, bulkConfirmThreshold: 5, changeAttribute: 'rugix.lastChange'},
   channels: {stable: '', testing: ''},
   defaultChannel: 'stable',
+  appTargets: {},
   channelsAttribute: 'rugix.channels',
   sse: {
     rpcMethod: 'request_startSse',
@@ -196,6 +199,7 @@ export function mergeRugixSettings(settings: Partial<RugixWidgetSettings> | unde
     sse: {...DEFAULT_RUGIX_SETTINGS.sse, ...(s.sse || {})},
     access: {...DEFAULT_RUGIX_SETTINGS.access, ...(s.access || {})},
     security: {...DEFAULT_RUGIX_SETTINGS.security, ...(s.security || {})},
+    appTargets: {...(s.appTargets || {})},
     // own channels replace the defaults (otherwise `stable` / `testing` would always show up as empty phantom channels)
     channels: s.channels && Object.keys(s.channels).length ? {...s.channels} : {...DEFAULT_RUGIX_SETTINGS.channels},
     defaultChannel: s.channels && Object.keys(s.channels).length && !Object.prototype.hasOwnProperty.call(s.channels, s.defaultChannel || DEFAULT_RUGIX_SETTINGS.defaultChannel)
@@ -219,6 +223,9 @@ export interface RugixApp {
   name: string;
   /** Version of the app component of the active generation (from the components list). */
   version?: string;
+  /** Version the device's release channel targets for this app, and how the app compares to it. */
+  target?: string;
+  versionState?: 'current' | 'differs' | 'unknown';
   status?: any;
   generation?: number;
   orchestrator?: string;
@@ -295,6 +302,8 @@ export interface RugixDevice {
   /** Edge OS version the channel targets and how the device compares to it. */
   target?: string;
   firmware?: 'current' | 'differs' | 'unknown';
+  /** Number of apps whose version differs from the channel target. */
+  appsOutdated?: number;
   slots: RugixSlot[];
   components: any;
   componentList: RugixComponent[];

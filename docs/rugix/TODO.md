@@ -14,7 +14,7 @@ Everything below is what is still open, roughly in priority order.
 
 ## 2. Next features
 - [ ] Package metadata in the catalog: bundle hash (prefill `bundle_hash`), size, release notes, hardware / architecture compatibility.
-- [ ] App target versions: "version differs" indicator for apps (like firmware vs. channel), app channels.
+- [x] App target versions: "version differs" indicator for apps (like firmware vs. channel), app channels (per channel and app, stored in `rugix.channels` → `apps`).
 - [ ] Bulk "Set channel" for selected devices.
 - [ ] Staged rollouts (first N % of devices, wait for success, then the rest; pause / abort).
 - [ ] Scheduled updates (maintenance window).
@@ -32,7 +32,8 @@ Everything below is what is still open, roughly in priority order.
 - [ ] Alarms through a rule chain for failed jobs (also see CRA/IEC 62443 gaps in `COMPLIANCE.md`).
 
 - [ ] Verify the rule chain *Rugix_refresh_after_job* against a real gateway (format of the RPC answers, reboot jobs).
-- [ ] Show an app's `stopped` / `unhealthy` status in the Overview alerts, evaluate auto-commit also from the refreshed boot info.
+- [x] Show an app's `failed` / `stopped` / `unhealthy` status in the Overview alerts.
+- [ ] Evaluate auto-commit also from the refreshed boot info (done by the device rule chain, not by the widget).
 
 ## 3. Decisions left open
 - [ ] Block actions on a device while a job runs? Not built: a stuck "running" state would lock the device.
