@@ -1,0 +1,167 @@
+{
+  "ruleChain": {
+    "name": "Rugix_provision_connector",
+    "type": "CORE",
+    "firstRuleNodeId": null,
+    "root": false,
+    "debugMode": false,
+    "configuration": null,
+    "additionalInfo": null
+  },
+  "metadata": {
+    "version": 2,
+    "firstNodeIndex": 0,
+    "nodes": [
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbMsgTypeFilterNode",
+        "name": "Post attributes?",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "messageTypes": [
+            "POST_ATTRIBUTES_REQUEST"
+          ]
+        },
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 60,
+          "description": ""
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.metadata.TbGetAttributesNode",
+        "name": "Gateway attributes",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 1,
+        "configuration": {
+          "fetchTo": "METADATA",
+          "clientAttributeNames": [
+            "Version"
+          ],
+          "sharedAttributeNames": [
+            "active_connectors"
+          ],
+          "serverAttributeNames": [],
+          "latestTsKeyNames": [],
+          "tellFailureIfAbsent": false,
+          "getLatestValueWithTs": false
+        },
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 170,
+          "description": ""
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.metadata.TbGetTenantAttributeNode",
+        "name": "Connector template",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 1,
+        "configuration": {
+          "fetchTo": "METADATA",
+          "dataMapping": {
+            "rugix.connectorConfig": "rugixConnector"
+          },
+          "dataToFetch": "ATTRIBUTES"
+        },
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 280,
+          "description": ""
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Rugix connector missing?",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var list = metadata.shared_active_connectors ? JSON.parse(metadata.shared_active_connectors) : [];\nreturn list.indexOf('Rugix Admin') < 0 && !!metadata.rugixConnector;",
+          "tbelScript": ""
+        },
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 390,
+          "description": ""
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
+        "name": "Build connector attributes",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var tpl = JSON.parse(metadata.rugixConnector);\nvar list = metadata.shared_active_connectors ? JSON.parse(metadata.shared_active_connectors) : [];\nlist.push('Rugix Admin');\nvar conn = {name: 'Rugix Admin', type: 'request', id: tpl.id, configuration: 'rugix_admin.json',\n  logLevel: 'INFO', enableRemoteLogging: false, configurationJson: tpl, ts: new Date().getTime()};\nif (metadata.cs_Version) { conn.configVersion = metadata.cs_Version; }\nvar out = {};\nout['Rugix Admin'] = conn;\nout['active_connectors'] = list;\nreturn {msg: out, metadata: metadata, msgType: 'POST_ATTRIBUTES_REQUEST'};",
+          "tbelScript": ""
+        },
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 500,
+          "description": ""
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.telemetry.TbMsgAttributesNode",
+        "name": "Save shared attributes",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 3,
+        "configuration": {
+          "processingSettings": {
+            "type": "ON_EVERY_MESSAGE"
+          },
+          "scope": "SHARED_SCOPE",
+          "notifyDevice": true,
+          "sendAttributesUpdatedNotification": true,
+          "updateAttributesOnlyOnValueChange": true
+        },
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 610,
+          "description": ""
+        }
+      }
+    ],
+    "connections": [
+      {
+        "fromIndex": 0,
+        "toIndex": 1,
+        "type": "True"
+      },
+      {
+        "fromIndex": 1,
+        "toIndex": 2,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 3,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 3,
+        "toIndex": 4,
+        "type": "True"
+      },
+      {
+        "fromIndex": 4,
+        "toIndex": 5,
+        "type": "Success"
+      }
+    ],
+    "ruleChainConnections": []
+  }
+}
