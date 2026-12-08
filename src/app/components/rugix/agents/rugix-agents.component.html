@@ -694,7 +694,10 @@
                     <td>{{ a.generation ?? '—' }}</td>
                     <td><span class="pill" [class.ok]="appStatusLabel(a.status) === 'running'" [class.warn]="appStatusLabel(a.status) === 'unhealthy'" [class.err]="appStatusLabel(a.status) === 'failed' || appStatusLabel(a.status) === 'stopped'" [matTooltip]="appStatusMessage(a.status)">{{ appStatusLabel(a.status) }}</span></td>
                     <td class="c-md">{{ a.orchestrator || '—' }}</td>
-                    <td class="w-actions" (click)="$event.stopPropagation()">
+                    <td class="w-actions app-actions" (click)="$event.stopPropagation()">
+                      @if (a.versionState === 'differs') {
+                        <button mat-icon-button type="button" class="app-update" [disabled]="blocked(d, 'install')" (click)="updateApp(d, a)" [matTooltip]="'Update ' + a.name + ' to ' + a.target" [attr.aria-label]="'Update ' + a.name + ' to ' + a.target"><mat-icon>download_for_offline</mat-icon></button>
+                      }
                       <button mat-icon-button [matMenuTriggerFor]="appMenu" aria-label="App actions" [disabled]="blocked(d, 'install', 'app_lifecycle')"><mat-icon>more_vert</mat-icon></button>
                       <mat-menu #appMenu="matMenu">
                         @for (x of appActions; track x.action) {

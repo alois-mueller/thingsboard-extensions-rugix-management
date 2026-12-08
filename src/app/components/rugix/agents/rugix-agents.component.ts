@@ -1796,7 +1796,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   // ------------------------------------------------------------------ actions
 
-  openInstall(devices: RugixDevice[], mode: 'system' | 'app'): void {
+  /** Quick update of one app to the version its release channel targets. */
+  updateApp(d: RugixDevice, a: RugixApp): void {
+    if (a.target) {
+      this.openInstall([d], 'app', {app: a.name, version: a.target});
+    }
+  }
+
+  openInstall(devices: RugixDevice[], mode: 'system' | 'app', appTarget?: { app: string; version: string }): void {
     devices = devices.filter(d => d.active);
     if (!devices.length || !this.allowed('install')) {
       return;
@@ -1804,7 +1811,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.dialog.open<RugixInstallDialogComponent, RugixInstallDialogData, RugixInstallDialogResult>(
       RugixInstallDialogComponent, {
         data: {mode, devices, settings: this.settings,
-          targets: mode === 'system' ? Array.from(new Set(devices.map(d => d.target).filter((t): t is string => !!t))) : undefined},
+          targets: mode === 'system' ? Array.from(new Set(devices.map(d => d.target).filter((t): t is string => !!t))) : (appTarget ? [appTarget.version] : undefined),
+          appName: appTarget?.app},
         autoFocus: false, restoreFocus: true, disableClose: true, maxWidth: '95vw'
       }).afterClosed().subscribe(result => {
       if (result?.failed?.length) {

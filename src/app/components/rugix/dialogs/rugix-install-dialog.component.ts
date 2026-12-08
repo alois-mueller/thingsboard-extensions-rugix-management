@@ -18,6 +18,8 @@ export interface RugixInstallDialogData {
   settings: RugixWidgetSettings;
   /** Channel target versions of the selected devices (firmware only): the matching package is preselected. */
   targets?: string[];
+  /** App update to a channel target (app mode): name of the app, so the package named like it is preselected. */
+  appName?: string;
 }
 
 export interface RugixInstallDialogResult {
@@ -124,7 +126,12 @@ export class RugixInstallDialogComponent implements OnInit {
 
   /** Firmware package matching the channel target. */
   get targetPackage(): OtaPackageInfo | undefined {
-    return this.targetVersion ? this.packages.find(p => p.version === this.targetVersion) : undefined;
+    if (!this.targetVersion) {
+      return undefined;
+    }
+    const same = this.packages.filter(p => p.version === this.targetVersion);
+    const app = this.data.appName;
+    return (app && same.find(p => p.title === app || p.tag === app)) || same[0];
   }
 
   isTarget(p: OtaPackageInfo): boolean {
@@ -139,14 +146,15 @@ export class RugixInstallDialogComponent implements OnInit {
   /** Hint about the channel target below the package selection. */
   get targetNote(): { text: string; warn: boolean } | null {
     const t = this.data.targets || [];
-    if (this.isSystem === false || !t.length || this.loadingPackages) {
+    if (!t.length || this.loadingPackages) {
       return null;
     }
+    const noun = this.isSystem ? 'firmware package' : `package for ${this.data.appName || 'the app'}`;
     if (t.length > 1) {
       return {text: `The selected devices follow different channel targets (${t.join(', ')}) – choose the package for all of them.`, warn: true};
     }
     if (!this.targetPackage) {
-      return {text: `No firmware package with the channel target ${t[0]} found – add it in the Updates view or choose another one.`, warn: true};
+      return {text: `No ${noun} with the channel target ${t[0]} found – add it in the ${this.isSystem ? 'Updates' : 'Apps'} view or choose another one.`, warn: true};
     }
     if (!this.useCustomUrl && this.selectedPackage && this.selectedPackage.version !== t[0]) {
       return {text: `This is not the channel target (${t[0]}).`, warn: true};
