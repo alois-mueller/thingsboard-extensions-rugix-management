@@ -345,7 +345,7 @@
                   <div class="name">
                     <span class="name-text" [matTooltip]="d.label ? d.label + ' (' + d.name + ')' : d.name" matTooltipShowDelay="300" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.label || d.name }}</span>
                     @if (tasksOf(d); as tk) { @if (tk.length) { <span class="task-count" [matTooltip]="tk.length + ' open ' + (tk.length === 1 ? 'task' : 'tasks') + ': ' + taskTitles(tk)" matTooltipPosition="above" matTooltipClass="rugix-tip" [attr.aria-label]="tk.length + ' open ' + (tk.length === 1 ? 'task' : 'tasks')">{{ tk.length }}</span> } }
-                    @if (d.insecure) { <mat-icon class="warn-icon insecure-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Rugix Ctrl security bypasses enabled (development only)">warning</mat-icon> }
+                    @if (issueLevel(d); as lvl) { <mat-icon class="warn-icon issue-icon" [class.error]="lvl === 'error'" [class.warning]="lvl === 'warning'" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="issueTitle(d)" [attr.aria-label]="lvl === 'error' ? 'Error' : 'Warning'">warning</mat-icon> }
                   </div>
                   @if (d.hardware.serial) { <div class="sub dev-name serial" [class.has-job]="isJobActive(d)">{{ revpiSerial(d.hardware.serial) }}</div> }
                   @else if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }

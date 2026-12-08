@@ -241,7 +241,7 @@
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }
   .warn-icon.commit-icon { display: inline-block; color: #ef6c00; }
-  .warn-icon.insecure-icon { display: inline-block; color: #ef6c00; }
+  .warn-icon.issue-icon { display: inline-block; &.error { color: #d12730; } &.warning { color: #ef6c00; } }
 
   .w-exp { width: 36px; padding-right: 0 !important; mat-icon { color: rgba(0, 0, 0, .54); vertical-align: middle; } }
   .job-row { cursor: pointer; &.open td { border-bottom-color: transparent; } }

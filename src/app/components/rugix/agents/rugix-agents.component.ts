@@ -529,10 +529,6 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
             raise('warning'); push(d, 'warning', 'apps', `App ${a.name} is ${st}${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`);
           }
         }
-        if (d.commitPending) {
-          raise('warning');
-          push(d, 'warning', 'update', `Running boot group ${d.activeGroup}, default is ${d.defaultGroup} – commit pending`);
-        }
       }
       if (this.isJobStale(d)) {
         push(d, 'warning', 'job', `Job ${jobLabel(d.job.title, d.job.kind)} reported no progress for ${Math.round(RugixAgentsComponent.STALE_JOB_MS / 60000)} min`.replace('  ', ' '), d.job.ts);
@@ -1844,9 +1840,19 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return tasks;
   }
 
-  /** Issues listed on the details page: the offline notice and the pending commit have their own place (notice, task). */
+  /** Issues listed on the details page and marked in the table: the offline notice has its own place. */
   detailIssues(d: RugixDevice): RugixIssue[] {
-    return (d.issues || []).filter(i => i.category !== 'connectivity' && i.category !== 'update');
+    return (d.issues || []).filter(i => i.category !== 'connectivity');
+  }
+
+  /** Worst severity of a device's issues (red triangle for errors, orange for warnings). */
+  issueLevel(d: RugixDevice): 'error' | 'warning' | null {
+    const list = this.detailIssues(d);
+    return list.some(i => i.severity === 'error') ? 'error' : (list.length ? 'warning' : null);
+  }
+
+  issueTitle(d: RugixDevice): string {
+    return this.detailIssues(d).map(i => `${i.severity === 'error' ? 'Error' : 'Warning'}: ${i.message}`).join(' · ');
   }
 
   taskTitles(tasks: DeviceTask[]): string {
