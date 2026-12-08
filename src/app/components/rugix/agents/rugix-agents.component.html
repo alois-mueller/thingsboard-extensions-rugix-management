@@ -129,7 +129,7 @@
         <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Update available</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           @for (c of chDraft; track c.name) {
-            <tr class="static-row">
+            <tr class="static-row ch-main-row">
               <td><b>{{ c.name }}</b></td>
               <td>
                 @if (canEditChannels) {
