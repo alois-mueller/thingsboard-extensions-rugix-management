@@ -6,7 +6,7 @@ import { ChangeDetectorRef, Component, ElementRef, NgZone, HostListener, Input, 
 import { MatDialog } from '@angular/material/dialog';
 import { PageEvent } from '@angular/material/paginator';
 import { WidgetContext } from '@home/models/widget-component.models';
-import { from, Observable, of, Subject, Subscription, timer } from 'rxjs';
+import { forkJoin, from, Observable, of, Subject, Subscription, timer } from 'rxjs';
 import { catchError, map, mergeMap, takeUntil, toArray } from 'rxjs/operators';
 import { Device } from '@shared/models/device.models';
 import { AuditLogService } from '@core/public-api';
@@ -1552,11 +1552,52 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   /** All details of one device as PDF or CSV. */
   exportDevice(d: RugixDevice, format: 'csv' | 'pdf'): void {
     const days = this.jobsDays;
-    this.rpc.loadJobEvents(this.settings, d, 5000, Date.now() - days * 86400000).pipe(
-      map(events => this.groupJobs(events).sort((a, b) => b.start - a.start)),
-      catchError(() => of(null)),
-      takeUntil(this.destroy$)
-    ).subscribe(jobs => this.buildDeviceReport(d, format, jobs, days));
+    const now = Date.now();
+    const link = new TimePageLink(1000, 0, null, {property: 'createdTime', direction: 'DESC' as any}, now - days * 86400000, now);
+    forkJoin([
+      this.rpc.loadJobEvents(this.settings, d, 5000, now - days * 86400000).pipe(
+        map(events => this.groupJobs(events).sort((a, b) => b.start - a.start)), catchError(() => of(null))),
+      this.auditService.getAuditLogsByEntityId({entityType: EntityType.DEVICE, id: d.id}, link, {ignoreLoading: true, ignoreErrors: true} as any).pipe(
+        map(page => page.data || []), catchError(() => of([] as AuditLog[])))
+    ]).pipe(takeUntil(this.destroy$)).subscribe(([jobs, logs]) =>
+      this.buildDeviceReport(d, format, jobs ? this.withVersionChanges(jobs, logs) : null, days));
+  }
+
+  /** Version of an install URL: the OTA package pointing to it, else the bundle file name. */
+  private versionOfUrl(url: string): string {
+    const pkg = this.packagesAll.find(p => p.url === url);
+    if (pkg) {
+      return pkg.version || pkg.title;
+    }
+    const file = decodeURIComponent((url.split('?')[0].split('/').pop() || '')).replace(/\.rugixb(_signed)?$/i, '');
+    return file;
+  }
+
+  /**
+   * Adds target version and initiator to jobs: the audit log of the install RPC carries the job id (`uuid`) and bundle URL.
+   * The old version of a firmware upgrade is the target of the previous successful upgrade (unknown for the first one).
+   */
+  private withVersionChanges(jobs: JobGroup[], logs: AuditLog[]): (JobGroup & {change?: string; by?: string})[] {
+    const byJob = new Map<string, {url: string; user: string}>();
+    for (const l of logs) {
+      const rpc = (l.actionData as any)?.rpcRequest || l.actionData;
+      if (!rpc || !/FromUrl$/i.test(String(rpc.method || ''))) { continue; }
+      try {
+        const params = typeof rpc.params === 'string' ? JSON.parse(rpc.params) : rpc.params;
+        if (params?.uuid && params?.url) { byJob.set(String(params.uuid), {url: String(params.url), user: l.userName || ''}); }
+      } catch { /* params are not JSON */ }
+    }
+    let previous = '';
+    const out = [...jobs].sort((a, b) => a.start - b.start).map(j => {
+      const info = byJob.get(j.id);
+      if (!info) { return {...j}; }
+      const target = this.versionOfUrl(info.url);
+      const firmware = /system|firmware|update/i.test(`${j.title} ${j.kind}`) && !/app/i.test(`${j.title} ${j.kind}`);
+      const change = firmware ? `${previous || 'unknown'} \u2192 ${target}` : target;
+      if (firmware && j.status === 'succeeded') { previous = target; }
+      return {...j, change, by: info.user};
+    });
+    return out.sort((a, b) => b.start - a.start);
   }
 
   private buildDeviceReport(d: RugixDevice, format: 'csv' | 'pdf', jobs: JobGroup[] | null, days: number): void {

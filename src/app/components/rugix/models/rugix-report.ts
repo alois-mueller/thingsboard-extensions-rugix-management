@@ -159,6 +159,10 @@ export interface ReportJob {
   start: number;
   end: number;
   failure: string;
+  /** Version change of the job, e.g. `0.5.0 → 0.5.1` (from the RPC audit log; empty if unknown). */
+  change?: string;
+  /** User who started the job (audit log). */
+  by?: string;
   lines: { ts: number; text: string; kind: string }[];
 }
 
@@ -178,15 +182,15 @@ export function jobSections(jobs: ReportJob[] | null, days: number, fmt: (ts?: n
   };
   const sections: PdfSection[] = [{
     title: `Job log - last ${days} days (${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'})`,
-    columns: [{title: 'Started', width: 125}, {title: 'Job', width: 130}, {title: 'Status', width: 60}, {title: 'Duration', width: 55}, {title: 'Failure', width: 180}],
+    columns: [{title: 'Started', width: 112}, {title: 'Job', width: 90}, {title: 'Version change', width: 118}, {title: 'Status', width: 56}, {title: 'Duration', width: 46}, {title: 'Started by', width: 105}],
     rows: jobs.map((j): PdfCell[] => [fmt(j.start), jobLabel(j.title, j.kind) || j.id,
-      {text: j.status, bad: j.status === 'failed', good: j.status === 'succeeded'}, dur(j), {text: j.failure, bad: !!j.failure}])
+      j.change || '', {text: j.status + (j.failure ? ': ' + j.failure : ''), bad: j.status === 'failed' || !!j.failure, good: j.status === 'succeeded'}, dur(j), j.by || ''])
   }];
   for (const j of jobs) {
     const shown = j.lines.slice(-MAX_LOG_LINES);
     sections.push({
       title: `${jobLabel(j.title, j.kind) || 'Job'} - ${fmt(j.start)}`,
-      note: `Job ${j.id}${j.lines.length > shown.length ? ` - showing the last ${shown.length} of ${j.lines.length} log lines` : ''}`,
+      note: `${j.change ? j.change + ' - ' : ''}Job ${j.id}${j.lines.length > shown.length ? ` - showing the last ${shown.length} of ${j.lines.length} log lines` : ''}`,
       ...(shown.length ? {
         columns: [{title: 'Time', width: 120}, {title: 'Stream', width: 45}, {title: 'Message', width: 365}],
         rows: shown.map((l): PdfCell[] => [fmt(l.ts), l.kind, {text: l.text, bad: /\b(error|fail(ed|ure)?|fatal|panic)\b/i.test(l.text)}])
