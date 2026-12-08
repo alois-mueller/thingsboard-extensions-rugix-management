@@ -309,7 +309,7 @@
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'warning'" tabindex="0" [class.on]="healthFilter === 'warning'" (click)="toggleHealth('warning')" (keydown.enter)="toggleHealth('warning')" (keydown.space)="$event.preventDefault(); toggleHealth('warning')"><span class="dot warn"></span>Warning · {{ fleetSummary.warning }}</span>
     <span class="fchip" role="button" [attr.aria-pressed]="healthFilter === 'error'" tabindex="0" [class.on]="healthFilter === 'error'" (click)="toggleHealth('error')" (keydown.enter)="toggleHealth('error')" (keydown.space)="$event.preventDefault(); toggleHealth('error')"><span class="dot err"></span>Error · {{ fleetSummary.error }}</span>
     <span class="fchip-sep" aria-hidden="true"></span>
-    <span class="fchip" role="button" [attr.aria-pressed]="firmwareFilter" tabindex="0" [class.on]="firmwareFilter" (click)="toggleFirmware()" (keydown.enter)="toggleFirmware()" (keydown.space)="$event.preventDefault(); toggleFirmware()"><mat-icon class="fw-chip">download_for_offline</mat-icon>Update available · {{ fleetSummary.outdated }}</span>
+    <span class="fchip" role="button" [attr.aria-pressed]="tasksFilter" tabindex="0" [class.on]="tasksFilter" (click)="toggleTasks()" (keydown.enter)="toggleTasks()" (keydown.space)="$event.preventDefault(); toggleTasks()"><mat-icon class="fw-chip">task_alt</mat-icon>Open tasks · {{ fleetSummary.tasks }}</span>
     @if (filtersActive) {
       <button mat-button type="button" class="fclear" (click)="clearFilters()">Clear</button>
     }

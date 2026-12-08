@@ -443,10 +443,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   alertsExpanded = false;
 
   /** Online / offline / error / warning counts for the Devices toolbar. */
-  get fleetSummary(): { online: number; offline: number; error: number; warning: number; healthy: number; outdated: number } {
-    const c = {online: 0, offline: 0, error: 0, warning: 0, healthy: 0, outdated: 0};
+  get fleetSummary(): { online: number; offline: number; error: number; warning: number; healthy: number; tasks: number } {
+    const c = {online: 0, offline: 0, error: 0, warning: 0, healthy: 0, tasks: 0};
     for (const d of this.devices) {
-      if (d.firmware === 'differs') { c.outdated++; }
+      if (this.tasksOf(d).length) { c.tasks++; }
       if (d.active) { c.online++; } else { c.offline++; }
       if (d.health === 'error') { c.error++; } else if (d.health === 'warning') { c.warning++; } else if (d.health === 'healthy') { c.healthy++; }
     }
@@ -486,7 +486,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   onFirmwareSegment(key: string): void {
     this.clearFilters();
     this.search = '';
-    this.firmwareFilter = key === 'differs';
+    // devices with an update available have at least a firmware task
+    this.tasksFilter = key === 'differs';
     this.setView('devices');
   }
 
@@ -950,7 +951,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   statusFilter: 'all' | 'online' | 'offline' = 'all';
   healthFilter: '' | 'healthy' | 'warning' | 'error' | 'offline' = '';
 
-  firmwareFilter = false;
+  /** Only devices with open tasks. */
+  tasksFilter = false;
   channelSaving = false;
 
   // ---- Updates / Apps views (ThingsBoard OTA packages with an external URL)
@@ -1250,11 +1252,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   }
 
   get filtersActive(): boolean {
-    return this.statusFilter !== 'all' || !!this.healthFilter || this.firmwareFilter;
+    return this.statusFilter !== 'all' || !!this.healthFilter || this.tasksFilter;
   }
 
-  toggleFirmware(): void {
-    this.firmwareFilter = !this.firmwareFilter;
+  toggleTasks(): void {
+    this.tasksFilter = !this.tasksFilter;
     this.pageIndex = 0;
   }
 
@@ -1378,7 +1380,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   clearFilters(): void {
     this.statusFilter = 'all';
     this.healthFilter = '';
-    this.firmwareFilter = false;
+    this.tasksFilter = false;
     this.pageIndex = 0;
   }
 
@@ -1472,7 +1474,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const base = this.devices.filter(d =>
       (this.statusFilter === 'all' || (this.statusFilter === 'online') === d.active)
       && (!this.healthFilter || d.health === this.healthFilter)
-      && (!this.firmwareFilter || d.firmware === 'differs'));
+      && (!this.tasksFilter || this.tasksOf(d).length > 0));
     const list = q ? base.filter(d =>
       [d.name, d.label, d.hardware.osVersion, d.hardware.model, d.hardware.serial, revpiSerial(d.hardware.serial), d.hardware.productId, d.bootFlow, this.channelOf(d), d.activeGroup, d.defaultGroup,
         d.stateStatus, d.apiVersion, d.channel, d.job?.status, d.job?.title, d.active ? 'online' : 'offline']
