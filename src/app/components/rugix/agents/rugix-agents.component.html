@@ -505,6 +505,20 @@
         </button>
       </div>
 
+      @let issues = detailIssues(d);
+      @if (issues.length) {
+        <div class="issues-box" [class.has-error]="issues[0].severity === 'error'" role="list" aria-label="Warnings and errors">
+          @for (i of issues; track $index) {
+            <div class="issue-row" role="listitem">
+              <mat-icon class="issue-icon" [class.error]="i.severity === 'error'" [class.warning]="i.severity === 'warning'" [attr.aria-label]="i.severity === 'error' ? 'Error' : 'Warning'">warning</mat-icon>
+              <span class="issue-cat">{{ i.category }}</span>
+              <span class="issue-msg">{{ i.message }}</span>
+              @if (i.ts) { <span class="issue-time">{{ ago(i.ts) }}</span> }
+            </div>
+          }
+        </div>
+      }
+
       <div class="job-banner" [class.ok]="d.job?.status === 'succeeded'" [class.err]="d.job?.status === 'failed'" [class.idle]="!d.job || d.job.status === 'unknown'">
         <div class="jb-head">
           @if (isJobActive(d)) { <span class="spin"></span> }
@@ -530,12 +544,6 @@
         }
       </div>
       @if (restrictionNote) { <div class="hint">{{ restrictionNote }}</div> }
-      @if (d.insecure) {
-        <div class="banner err insecure">
-          <mat-icon>warning</mat-icon>
-          <span><b>Warning: Rugix Ctrl security bypasses enabled.</b> The privileged daemon lets callers bypass bundle verification and compatibility checks. Suitable only for development.</span>
-        </div>
-      }
       @if (!d.active) {
         <div class="banner neutral">
           <mat-icon>cloud_off</mat-icon>

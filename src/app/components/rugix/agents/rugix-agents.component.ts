@@ -18,6 +18,7 @@ import {
   RugixComponent,
   RugixChartSeries,
   RugixDevice,
+  RugixIssue,
   RugixMachineStat,
   RugixSystemAction,
   RUGIX_STATS_RANGES,
@@ -499,9 +500,12 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const os = new Map<string, number>();
     const jobs = {succeeded: 0, running: 0, failed: 0, none: 0};
     const fw = {current: 0, differs: 0, unknown: 0};
-    const push = (d: RugixDevice, severity: 'error' | 'warning', category: string, message: string, ts?: number) =>
+    const push = (d: RugixDevice, severity: 'error' | 'warning', category: string, message: string, ts?: number) => {
       alerts.push({severity, category, deviceId: d.id, device: d.label || d.name, message, ts});
+      d.issues?.push({severity, category, message, ts});
+    };
     for (const d of this.devices) {
+      d.issues = [];
       let level: 'healthy' | 'warning' | 'error' | 'offline' = 'healthy';
       const raise = (l: 'warning' | 'error') => { if (level !== 'error') { level = (l === 'error' || level === 'healthy') ? l : level; } };
       if (!d.active) {
@@ -509,7 +513,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         push(d, 'warning', 'connectivity', 'Device is offline', d.lastSeen);
       } else {
         if (d.insecure) {
-          raise('error'); push(d, 'error', 'security', 'Rugix Ctrl security bypasses enabled');
+          raise('warning'); push(d, 'warning', 'security', 'Rugix Ctrl security bypasses enabled (development only)');
         }
         if (d.stateStatus === 'error') {
           raise('error'); push(d, 'error', 'state', 'State management reports an error');
@@ -537,6 +541,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         push(d, 'error', 'job', `Job failed: ${d.job.failure || jobLabel(d.job.title, d.job.kind)}`.trim(), d.job.ts);
         if (d.active) { raise('error'); }
       }
+      d.issues.sort((a, b) => (a.severity === 'error' ? 0 : 1) - (b.severity === 'error' ? 0 : 1));
       d.health = level;
       count[level]++;
       fw[d.firmware || 'unknown']++;
@@ -1837,6 +1842,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       }
     }
     return tasks;
+  }
+
+  /** Issues listed on the details page: the offline notice and the pending commit have their own place (notice, task). */
+  detailIssues(d: RugixDevice): RugixIssue[] {
+    return (d.issues || []).filter(i => i.category !== 'connectivity' && i.category !== 'update');
   }
 
   taskTitles(tasks: DeviceTask[]): string {

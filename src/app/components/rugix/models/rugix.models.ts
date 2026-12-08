@@ -275,6 +275,14 @@ export interface RugixComponentProblem {
   detail: any;
 }
 
+/** A warning or error of a device (listed on the details page and in the Overview alerts). */
+export interface RugixIssue {
+  severity: 'error' | 'warning';
+  category: string;
+  message: string;
+  ts?: number;
+}
+
 /** One managed Rugix device (= one row of the table). */
 export interface RugixDevice {
   id: string;
@@ -302,6 +310,8 @@ export interface RugixDevice {
   /** Edge OS version the channel targets and how the device compares to it. */
   target?: string;
   firmware?: 'current' | 'differs' | 'unknown';
+  /** Current warnings and errors, errors first (derived with the overview). */
+  issues?: RugixIssue[];
   /** Number of apps whose version differs from the channel target. */
   appsOutdated?: number;
   slots: RugixSlot[];

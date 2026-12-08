@@ -218,10 +218,10 @@
     .ch-app-add { display: block; width: 180px; margin: 4px 0 0; } }
   .rugix-table.apps-table .w-actions { width: 104px; }
   .apps-table .app-update { color: #ef6c00; }
-  .task-count { display: inline-block; flex: none; min-width: 16px; padding: 0 5px; border-radius: 2px; background: #ef6c00; color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center; vertical-align: middle; }
+  .task-count { display: inline-block; flex: none; min-width: 16px; padding: 0 5px; border-radius: 2px; background: #546e7a; color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center; vertical-align: middle; }
   .name .task-count { margin-left: 8px; }
-  // same look as the job banner / offline notice: tinted box, 4px corners, no border
-  .tasks-card { margin: 12px 24px 0; padding: 10px 16px; border-radius: 4px; background: rgba(245, 158, 11, .12); color: #8a4b00;
+  // neutral blue-grey box (warnings and errors have their own colors)
+  .tasks-card { margin: 12px 24px 0; padding: 10px 16px; border-radius: 4px; background: rgba(84, 110, 122, .12); color: rgba(0, 0, 0, .8);
     &.idle { background: rgba(0, 0, 0, .05); color: rgba(0, 0, 0, .65); }
     .tasks-head { display: flex; align-items: center; gap: 8px; padding: 0 0 4px; font-size: 14px; font-weight: 500;
       mat-icon { font-size: 20px; width: 20px; height: 20px; line-height: 20px; } }
@@ -229,11 +229,19 @@
       .task-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; line-height: 20px; font-size: 14px; .sub { font-size: 12px; opacity: .85; } }
       button { flex: none; } }
     .task-empty { padding: 2px 0; font-size: 13px; } }
+  // warnings and errors of a device
+  .issues-box { margin: 12px 24px 0; padding: 6px 16px; border-radius: 4px; background: rgba(245, 158, 11, .1);
+    &.has-error { background: rgba(209, 39, 48, .07); }
+    .issue-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; line-height: 20px; }
+    .issue-icon { flex: none; font-size: 20px; width: 20px; height: 20px; line-height: 20px; &.error { color: #d12730; } &.warning { color: #ef6c00; } }
+    .issue-cat { flex: none; min-width: 78px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: rgba(0, 0, 0, .6); }
+    .issue-msg { flex: 1 1 0; min-width: 0; color: rgba(0, 0, 0, .87); }
+    .issue-time { flex: none; font-size: 12px; color: rgba(0, 0, 0, .55); } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }
   .warn-icon.commit-icon { display: inline-block; color: #ef6c00; }
-  .warn-icon.insecure-icon { display: inline-block; color: rgb(209, 39, 48); }
+  .warn-icon.insecure-icon { display: inline-block; color: #ef6c00; }
 
   .w-exp { width: 36px; padding-right: 0 !important; mat-icon { color: rgba(0, 0, 0, .54); vertical-align: middle; } }
   .job-row { cursor: pointer; &.open td { border-bottom-color: transparent; } }
