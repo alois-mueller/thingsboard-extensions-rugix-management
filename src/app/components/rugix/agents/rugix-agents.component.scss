@@ -218,7 +218,8 @@
     .ch-app-add { display: block; width: 180px; margin: 4px 0 0; } }
   .rugix-table.apps-table .w-actions { width: 104px; }
   .apps-table .app-update { color: #ef6c00; }
-  .task-count { display: inline-block; flex: none; min-width: 18px; padding: 0 6px; border-radius: 2px; background: #ef6c00; color: #fff; font-size: 11px; font-weight: 500; line-height: 18px; text-align: center; vertical-align: middle; }
+  .task-count { display: inline-block; flex: none; min-width: 16px; padding: 0 5px; border-radius: 2px; background: #ef6c00; color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center; vertical-align: middle; }
+  .name .task-count { margin-left: 8px; }
   .tasks-card { margin: 12px 24px 4px; padding: 4px 16px 8px; border: 1px solid rgba(0, 0, 0, .18); border-radius: 2px; background: rgba(48, 86, 128, .05);
     .tasks-head { display: flex; align-items: center; gap: 8px; padding: 8px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(0, 0, 0, .6);
       mat-icon { font-size: 18px; width: 18px; height: 18px; line-height: 18px; } }
