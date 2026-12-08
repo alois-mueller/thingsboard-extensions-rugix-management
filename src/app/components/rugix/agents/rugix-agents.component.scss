@@ -220,13 +220,15 @@
   .apps-table .app-update { color: #ef6c00; }
   .task-count { display: inline-block; flex: none; min-width: 16px; padding: 0 5px; border-radius: 2px; background: #ef6c00; color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center; vertical-align: middle; }
   .name .task-count { margin-left: 8px; }
-  .tasks-card { margin: 12px 24px 4px; padding: 4px 16px 8px; border: 1px solid rgba(0, 0, 0, .18); border-radius: 2px; background: rgba(48, 86, 128, .05);
-    .tasks-head { display: flex; align-items: center; gap: 8px; padding: 8px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(0, 0, 0, .6);
-      mat-icon { font-size: 18px; width: 18px; height: 18px; line-height: 18px; } }
+  // same look as the job banner / offline notice: tinted box, 4px corners, no border
+  .tasks-card { margin: 12px 24px 0; padding: 10px 16px; border-radius: 4px; background: rgba(245, 158, 11, .12); color: #8a4b00;
+    &.idle { background: rgba(0, 0, 0, .05); color: rgba(0, 0, 0, .65); }
+    .tasks-head { display: flex; align-items: center; gap: 8px; padding: 0 0 4px; font-size: 14px; font-weight: 500;
+      mat-icon { font-size: 20px; width: 20px; height: 20px; line-height: 20px; } }
     .task-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap;
-      .task-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; line-height: 20px; font-size: 14px; .sub { font-size: 12px; } }
+      .task-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; line-height: 20px; font-size: 14px; .sub { font-size: 12px; opacity: .85; } }
       button { flex: none; } }
-    .task-empty { padding: 6px 0 4px; font-size: 13px; color: rgba(0, 0, 0, .6); } }
+    .task-empty { padding: 2px 0; font-size: 13px; } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }

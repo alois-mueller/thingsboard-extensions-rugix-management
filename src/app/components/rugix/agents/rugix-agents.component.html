@@ -545,7 +545,7 @@
 
 
       @let tasks = tasksOf(d);
-      <div class="tasks-card" aria-label="Tasks">
+      <div class="tasks-card" [class.idle]="!tasks.length" aria-label="Tasks">
         <div class="tasks-head"><mat-icon>task_alt</mat-icon>Tasks@if (tasks.length) { <span class="task-count">{{ tasks.length }}</span> }</div>
         @for (t of tasks; track t.id) {
           <div class="task-row">
