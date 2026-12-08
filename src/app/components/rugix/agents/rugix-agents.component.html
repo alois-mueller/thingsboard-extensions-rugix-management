@@ -344,10 +344,8 @@
                 <div class="device-text">
                   <div class="name">
                     <span class="name-text" [matTooltip]="d.label ? d.label + ' (' + d.name + ')' : d.name" matTooltipShowDelay="300" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.label || d.name }}</span>
-                    @if (d.commitPending) { <mat-icon class="warn-icon commit-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Commit pending – running a non-default system. Commit to keep it, otherwise the device falls back on next boot.">warning</mat-icon> }
+                    @if (tasksOf(d); as tk) { @if (tk.length) { <span class="task-count" [matTooltip]="tk.length + ' open ' + (tk.length === 1 ? 'task' : 'tasks') + ': ' + taskTitles(tk)" matTooltipPosition="above" matTooltipClass="rugix-tip" [attr.aria-label]="tk.length + ' open ' + (tk.length === 1 ? 'task' : 'tasks')">{{ tk.length }}</span> } }
                     @if (d.insecure) { <mat-icon class="warn-icon insecure-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" matTooltip="Warning: Rugix Ctrl security bypasses enabled (development only)">warning</mat-icon> }
-                    @if (d.firmware === 'differs') { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'Update available: ' + channelOf(d) + ' channel targets ' + d.target + ' (device runs ' + d.hardware.osVersion + ')'">download_for_offline</mat-icon> }
-                    @if (d.appsOutdated) { <mat-icon class="warn-icon fw-icon" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="'App update available: ' + outdatedAppsText(d)">apps</mat-icon> }
                   </div>
                   @if (d.hardware.serial) { <div class="sub dev-name serial" [class.has-job]="isJobActive(d)">{{ revpiSerial(d.hardware.serial) }}</div> }
                   @else if (d.label) { <div class="sub dev-name" [class.has-job]="isJobActive(d)">{{ d.name }}</div> }

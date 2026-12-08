@@ -1839,6 +1839,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return tasks;
   }
 
+  taskTitles(tasks: DeviceTask[]): string {
+    return tasks.map(t => t.title).join(' · ');
+  }
+
   commit(d: RugixDevice): void {
     const info = this.systemActions.find(a => a.action === 'commit');
     if (info) {
