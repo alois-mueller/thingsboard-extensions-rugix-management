@@ -28,6 +28,7 @@ import {
 import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState, RugixJobStatus } from '../models/rugix.models';
 import { RugixDonutSegment } from '../charts/rugix-donut.component';
 import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, appTarget, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
+import { buildTablePdf } from '../models/rugix-pdf';
 import { REVPI_ICON, RUGIX_LOGO } from '../models/rugix-icons';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 import {
@@ -1451,35 +1452,64 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return p?.createdTime;
   }
 
-  /** Compliance report of the filtered devices as CSV (audit evidence: version, patch age, commit state, security flags, offline time). */
-  exportCompliance(): void {
-    const now = Date.now();
+  /** Compliance report of the filtered devices (audit evidence: version, patch age, commit state, security flags, offline time). */
+  private complianceRows(now: number): {head: string[]; rows: string[][]} {
     const days = (ts?: number) => ts ? String(Math.floor((now - ts) / 86400000)) : '';
     const iso = (ts?: number) => ts ? new Date(ts).toISOString() : '';
+    const yn = (v?: boolean) => v === undefined ? '' : v ? 'yes' : 'no';
     const head = ['Device', 'Label', 'Serial', 'Status', 'Edge OS version', 'Channel', 'Channel target', 'Firmware state',
       'Firmware released', 'Patch age (days)', 'Apps outdated', 'Commit pending', 'Auto-commit', 'Security bypass',
-      'State management', 'Components consistent', 'Online', 'Offline since', 'Offline duration (days)', 'Open issues', 'Report time'];
+      'State management', 'Components consistent', 'Online', 'Offline since', 'Offline duration (days)', 'Open issues'];
     const rows = this.filtered.map(d => {
       const released = this.firmwareReleased(d);
       const offline = d.active ? undefined : (d.stateSince || d.lastSeen);
       return [d.name, d.label, d.hardware.serial || '', d.health || '', d.hardware.osVersion || '', this.channelOf(d), d.target || '', d.firmware || '',
-        iso(released), days(released), String(d.appsOutdated || 0), d.commitPending ? 'yes' : 'no',
-        d.autoCommit === undefined ? '' : d.autoCommit ? 'yes' : 'no', d.insecure === undefined ? '' : d.insecure ? 'yes' : 'no',
-        d.stateStatus || '', d.componentsConsistent === undefined ? '' : d.componentsConsistent ? 'yes' : 'no',
-        d.active ? 'yes' : 'no', iso(offline), days(offline),
-        (d.issues || []).filter(i => i.category !== 'connectivity').map(i => `${i.severity}: ${i.message}`).join(' | '), new Date(now).toISOString()];
+        iso(released), days(released), String(d.appsOutdated || 0), yn(d.commitPending), yn(d.autoCommit), yn(d.insecure),
+        d.stateStatus || '', yn(d.componentsConsistent), yn(d.active), iso(offline), days(offline),
+        (d.issues || []).filter(i => i.category !== 'connectivity').map(i => `${i.severity}: ${i.message}`).join(' | ')];
     });
-    // Quote every cell and neutralise spreadsheet formulas (CSV injection).
-    const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
-    const csv = '\ufeff' + [head, ...rows].map(r => r.map(cell).join(';')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+    return {head, rows};
+  }
+
+  private saveBlob(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `rugix-compliance-${new Date(now).toISOString().slice(0, 10)}.csv`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  exportCompliance(format: 'csv' | 'pdf'): void {
+    const now = Date.now();
+    const {head, rows} = this.complianceRows(now);
+    const stamp = new Date(now).toISOString().slice(0, 10);
+    if (format === 'csv') {
+      // Quote every cell and neutralise spreadsheet formulas (CSV injection).
+      const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? '\'' + v : v).replace(/"/g, '""')}"`;
+      const csv = '\ufeff' + [[...head, 'Report time'], ...rows.map(r => [...r, new Date(now).toISOString()])].map(r => r.map(cell).join(';')).join('\r\n');
+      this.saveBlob(new Blob([csv], {type: 'text/csv;charset=utf-8'}), `rugix-compliance-${stamp}.csv`);
+      return;
+    }
+    const list = this.filtered;
+    const count = (f: (d: RugixDevice) => boolean) => list.filter(f).length;
+    const pick = ['Device', 'Serial', 'Status', 'Edge OS version', 'Channel target', 'Patch age (days)', 'Apps outdated', 'Commit pending', 'Security bypass', 'Offline duration (days)', 'Open issues'];
+    const widths: {[k: string]: number} = {'Device': 110, 'Serial': 52, 'Status': 48, 'Edge OS version': 62, 'Channel target': 62, 'Patch age (days)': 60, 'Apps outdated': 50, 'Commit pending': 50, 'Security bypass': 50, 'Offline duration (days)': 56, 'Open issues': 250};
+    const shortHead: {[k: string]: string} = {'Edge OS version': 'Edge OS', 'Channel target': 'Target', 'Patch age (days)': 'Patch age (d)', 'Apps outdated': 'Apps old', 'Commit pending': 'Commit', 'Security bypass': 'Bypass', 'Offline duration (days)': 'Offline (d)'};
+    const idx = pick.map(h => head.indexOf(h));
+    const blob = buildTablePdf({
+      title: 'Rugix compliance report',
+      info: [
+        `Generated ${new Date(now).toLocaleString()} (${new Date(now).toISOString()}) - ${list.length} ${list.length === 1 ? 'device' : 'devices'}${this.search || this.tasksFilter ? ' (filtered view)' : ''}`,
+        `Healthy ${count(d => d.health === 'healthy')} - Warning ${count(d => d.health === 'warning')} - Error ${count(d => d.health === 'error')} - Offline ${count(d => d.health === 'offline')} - Update pending commit ${count(d => d.commitPending)} - Security bypass enabled ${count(d => !!d.insecure)} - Firmware differs from channel target ${count(d => d.firmware === 'differs')}`
+      ],
+      columns: pick.map(h => ({title: shortHead[h] || h, width: widths[h]})),
+      rows: rows.map(r => idx.map(i => r[i])),
+      footer: `${this.settings.title} - patch age = days since the installed firmware package was added to ThingsBoard`
+    });
+    this.saveBlob(blob, `rugix-compliance-${stamp}.pdf`);
   }
 
   sortKey = 'name';
