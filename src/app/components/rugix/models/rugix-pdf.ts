@@ -6,14 +6,14 @@
  * Minimal dependency-free PDF writer for reports (A4, built-in Helvetica, WinAnsi text, vector logo).
  * Enough for audit evidence; no images, no custom fonts.
  */
-export interface PdfCellObj { text: string; bad?: boolean; }
+export interface PdfCellObj { text: string; bad?: boolean; good?: boolean; }
 export type PdfCell = string | PdfCellObj;
 export interface PdfColumn { title: string; width: number; }
 
 /** One block of a report: a heading with key/value rows and/or a table. */
 export interface PdfSection {
   title?: string;
-  kv?: { label: string; value: string; bad?: boolean }[];
+  kv?: { label: string; value: string; bad?: boolean; good?: boolean }[];
   columns?: PdfColumn[];
   rows?: PdfCell[][];
   note?: string;
@@ -28,6 +28,7 @@ export interface PdfDoc {
 }
 
 const RED = '0.82 0.10 0.12';
+const GREEN = '0.10 0.50 0.22';
 const BRAND = '0.886 0.024 0.075';
 const M = 36;
 const FONT = 8;
@@ -172,12 +173,13 @@ export function buildPdf(doc: PdfDoc): Blob {
     if (sec.kv?.length) {
       const lw = Math.min(150, CW * .3);
       sec.kv.forEach((r, i) => {
-        const lines = wrap(r.value || '-', CW - lw - 12, 4, !!r.bad);
+        const tone = r.bad ? RED : r.good ? GREEN : '';
+        const lines = wrap(r.value || '-', CW - lw - 12, 4, !!tone);
         const h = lines.length * LINE + 6;
         ensure(h);
         if (i % 2 === 1) { s += rect(M, y - h + 3, CW, h, '0.975 0.975 0.975'); }
         s += text(M + 4, y - 8, fit(r.label, lw - 8, FONT), {color: '0.4 0.4 0.4'});
-        lines.forEach((l, li) => { s += text(M + lw + 4, y - 8 - li * LINE, l, r.bad ? {bold: true, color: RED} : {}); });
+        lines.forEach((l, li) => { s += text(M + lw + 4, y - 8 - li * LINE, l, tone ? {bold: true, color: tone} : {}); });
         y -= h;
       });
       y -= 6;
@@ -189,15 +191,16 @@ export function buildPdf(doc: PdfDoc): Blob {
       drawHeader(cols);
       sec.rows.forEach((row, ri) => {
         const cells = row.map((c, ci) => {
-          const o = typeof c === 'string' ? {text: c, bad: false} : {text: c.text, bad: !!c.bad};
-          return {lines: wrap(o.text || '', cols[ci].width - 8, 3, o.bad), bad: o.bad};
+          const o = typeof c === 'string' ? {text: c, bad: false, good: false} : {text: c.text, bad: !!c.bad, good: !!c.good};
+          const tone = o.bad ? RED : o.good ? GREEN : '';
+          return {lines: wrap(o.text || '', cols[ci].width - 8, 3, !!tone), tone};
         });
         const h = Math.max(...cells.map(c => c.lines.length), 1) * LINE + 6;
         if (ensure(h)) { drawHeader(cols); }
         if (ri % 2 === 1) { s += rect(M, y - h + 3, CW, h, '0.975 0.975 0.975'); }
         let x = M;
         cells.forEach((c, ci) => {
-          c.lines.forEach((l, li) => { s += text(x + 4, y - 8 - li * LINE, l, c.bad ? {bold: true, color: RED} : {}); });
+          c.lines.forEach((l, li) => { s += text(x + 4, y - 8 - li * LINE, l, c.tone ? {bold: true, color: c.tone} : {}); });
           x += cols[ci].width;
         });
         y -= h;

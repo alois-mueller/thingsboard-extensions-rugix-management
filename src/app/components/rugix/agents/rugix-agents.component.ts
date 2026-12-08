@@ -1505,15 +1505,18 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const shortHead: {[k: string]: string} = {'Edge OS version': 'Edge OS', 'Channel target': 'Target', 'Patch age (days)': 'Patch (d)', 'Apps outdated': 'Apps old', 'Commit pending': 'Commit', 'Security bypass': 'Bypass', 'Offline duration (days)': 'Offline (d)'};
     const idx = pick.map(h => head.indexOf(h));
     const col = (h: string) => head.indexOf(h);
-    const isBad = (h: string, v: string, r: string[]): boolean => {
+    const tone = (h: string, v: string, r: string[]): {bad: boolean; good: boolean} => {
+      const bad = (x: boolean) => ({bad: x, good: false});
+      const good = (x: boolean) => ({bad: false, good: x});
       switch (h) {
-        case 'Status': return v === 'error' || v === 'warning' || v === 'offline';
-        case 'Edge OS version': return r[col('Firmware state')] === 'differs';
-        case 'Apps outdated': return Number(v) > 0;
-        case 'Commit pending': case 'Security bypass': return v === 'yes';
-        case 'Offline duration (days)': return r[col('Online')] === 'no';
-        case 'Open issues': return v !== '';
-        default: return false;
+        case 'Status': return v === 'healthy' ? good(true) : bad(v === 'error' || v === 'warning' || v === 'offline');
+        case 'Edge OS version': return r[col('Firmware state')] === 'differs' ? bad(true) : good(r[col('Firmware state')] === 'current');
+        case 'Apps outdated': return Number(v) > 0 ? bad(true) : good(true);
+        case 'Commit pending': return v === 'yes' ? bad(true) : good(v === 'no');
+        case 'Security bypass': return v === 'yes' ? bad(true) : good(v === 'no');
+        case 'Offline duration (days)': return bad(r[col('Online')] === 'no');
+        case 'Open issues': return bad(v !== '');
+        default: return {bad: false, good: false};
       }
     };
     const blob = buildPdf({
@@ -1525,7 +1528,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       ],
       sections: [{
         columns: pick.map(h => ({title: shortHead[h] || h, width: widths[h]})),
-        rows: rows.map(r => pick.map((h, k): PdfCell => ({text: r[idx[k]], bad: isBad(h, r[idx[k]], r)})))
+        rows: rows.map(r => pick.map((h, k): PdfCell => ({text: r[idx[k]], ...tone(h, r[idx[k]], r)})))
       }],
       footer: `${this.settings.title} - patch age = days since the installed firmware package was added to ThingsBoard`
     });

@@ -35,8 +35,8 @@ export function deviceSections(d: RugixDevice, c: DeviceReportContext): PdfSecti
   sections.push({title: 'Device', kv: [
     {label: 'Name', value: d.name},
     {label: 'Label', value: d.label},
-    {label: 'Status', value: d.health || 'unknown', bad},
-    {label: 'Connection', value: d.active ? 'online' : 'offline', bad: !d.active},
+    {label: 'Status', value: d.health || 'unknown', bad, good: d.health === 'healthy'},
+    {label: 'Connection', value: d.active ? 'online' : 'offline', bad: !d.active, good: d.active},
     {label: d.active ? 'Online since' : 'Offline since', value: c.fmt(since), bad: !d.active},
     {label: 'Offline duration', value: d.active ? '' : days(c.now, since), bad: !d.active},
     {label: 'Device id', value: d.id}
@@ -55,23 +55,23 @@ export function deviceSections(d: RugixDevice, c: DeviceReportContext): PdfSecti
     } : {note: 'No open tasks.'})});
 
   sections.push({title: 'Firmware and updates', kv: [
-    {label: 'Edge OS version', value: hw.osVersion || 'unknown', bad: d.firmware === 'differs'},
+    {label: 'Edge OS version', value: hw.osVersion || 'unknown', bad: d.firmware === 'differs', good: d.firmware === 'current'},
     {label: 'Release channel', value: c.channel},
     {label: 'Channel target', value: d.target || ''},
-    {label: 'Firmware state', value: d.firmware === 'current' ? 'up to date' : d.firmware === 'differs' ? 'differs from channel target' : 'unknown', bad: d.firmware === 'differs'},
+    {label: 'Firmware state', value: d.firmware === 'current' ? 'up to date' : d.firmware === 'differs' ? 'differs from channel target' : 'unknown', bad: d.firmware === 'differs', good: d.firmware === 'current'},
     {label: 'Firmware released', value: c.released ? c.fmt(c.released) : ''},
     {label: 'Patch age', value: days(c.now, c.released)},
-    {label: 'Apps differing from target', value: String(d.appsOutdated || 0), bad: !!d.appsOutdated},
-    {label: 'Commit pending', value: yn(d.commitPending), bad: d.commitPending},
+    {label: 'Apps differing from target', value: String(d.appsOutdated || 0), bad: !!d.appsOutdated, good: d.appsOutdated === 0},
+    {label: 'Commit pending', value: yn(d.commitPending), bad: d.commitPending, good: !d.commitPending},
     {label: 'Auto-commit', value: yn(d.autoCommit)},
-    {label: 'Last job', value: job ? `${jobLabel(job.title, job.kind)} - ${job.status}${job.failure ? ': ' + job.failure : ''} (${c.fmt(job.ts)})` : 'none', bad: jobBad}
+    {label: 'Last job', value: job ? `${jobLabel(job.title, job.kind)} - ${job.status}${job.failure ? ': ' + job.failure : ''} (${c.fmt(job.ts)})` : 'none', bad: jobBad, good: job?.status === 'succeeded'}
   ].filter(r => r.value !== '')});
 
   const feats = d.daemon || {};
   sections.push({title: 'Security', kv: [
-    {label: 'Security bypass', value: d.insecure === undefined ? 'unknown' : d.insecure ? 'enabled (development only)' : 'disabled', bad: !!d.insecure},
-    {label: 'State management', value: `${d.stateStatus || 'unknown'}${d.stateMessage && d.stateStatus === 'error' ? ': ' + d.stateMessage : ''}`, bad: d.stateStatus === 'error'},
-    {label: 'Components consistent', value: yn(d.componentsConsistent), bad: d.componentsConsistent === false},
+    {label: 'Security bypass', value: d.insecure === undefined ? 'unknown' : d.insecure ? 'enabled (development only)' : 'disabled', bad: !!d.insecure, good: d.insecure === false},
+    {label: 'State management', value: `${d.stateStatus || 'unknown'}${d.stateMessage && d.stateStatus === 'error' ? ': ' + d.stateMessage : ''}`, bad: d.stateStatus === 'error', good: d.stateStatus === 'active'},
+    {label: 'Components consistent', value: yn(d.componentsConsistent), bad: d.componentsConsistent === false, good: d.componentsConsistent === true},
     ...Object.keys(feats).map(k => ({label: `Daemon: ${k.replace(/_/g, ' ')}`, value: (feats as any)[k] ? 'enabled' : 'disabled'}))
   ]});
 
@@ -113,8 +113,8 @@ export function deviceSections(d: RugixDevice, c: DeviceReportContext): PdfSecti
         const msg = appStatusMessage(a.status);
         const badStatus = st === 'failed' || st === 'unhealthy' || st === 'stopped';
         return [a.name, a.version || '', a.target || '',
-          {text: a.versionState === 'differs' ? 'differs' : a.versionState === 'current' ? 'up to date' : '', bad: a.versionState === 'differs'},
-          {text: st + (msg ? ': ' + msg : ''), bad: badStatus}, a.generation === undefined ? '' : String(a.generation)];
+          {text: a.versionState === 'differs' ? 'differs' : a.versionState === 'current' ? 'up to date' : '', bad: a.versionState === 'differs', good: a.versionState === 'current'},
+          {text: st + (msg ? ': ' + msg : ''), bad: badStatus, good: st === 'running' || st === 'healthy'}, a.generation === undefined ? '' : String(a.generation)];
       })
     } : {note: 'No apps installed.'})});
 
