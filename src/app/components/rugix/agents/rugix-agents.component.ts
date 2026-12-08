@@ -24,7 +24,7 @@ import {
   RugixStatsRange,
   RugixWidgetSettings
 } from '../models/rugix.models';
-import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState } from '../models/rugix.models';
+import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState, RugixJobStatus } from '../models/rugix.models';
 import { RugixDonutSegment } from '../charts/rugix-donut.component';
 import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
 import { REVPI_ICON, RUGIX_LOGO } from '../models/rugix-icons';
@@ -385,7 +385,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         this.onDataUpdated();
       }
       const now = this.jobStates.get(deviceId);
-      if (now && !isTerminalStatus(now.status)) {
+      if (now && !isTerminalStatus(now.status) && this.isJobActive(d)) {
         // a rebooting device drops the event stream; ask the gateway for the job's events again once the device answers
         const r = this.streamRestarts.get(now.id) || {n: 0, at: 0};
         if (isRebootJob(now) && d.active && Date.now() - now.ts > 8000 && r.n < 4 && Date.now() - r.at > 25000) {
@@ -397,8 +397,18 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** A running job without any event for this long is treated as lost (stream broken, device gone), not as running. */
+  static readonly STALE_JOB_MS = 30 * 60000;
+  /** A failed job only marks the device as faulty for this long; the job stays visible in the job log. */
+  static readonly FAILED_JOB_RELEVANT_MS = 24 * 3600000;
+
   isJobActive(d: RugixDevice): boolean {
-    return d.job?.status === 'running' || d.job?.status === 'queued';
+    return (d.job?.status === 'running' || d.job?.status === 'queued')
+      && Date.now() - (d.job.ts || 0) < RugixAgentsComponent.STALE_JOB_MS;
+  }
+
+  private isJobStale(d: RugixDevice): boolean {
+    return (d.job?.status === 'running' || d.job?.status === 'queued') && !this.isJobActive(d);
   }
 
   // ---- fleet overview
@@ -454,7 +464,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   openAlert(a: FleetAlert): void {
     const d = this.devices.find(x => x.id === a.deviceId);
-    if (d) {
+    if (d && this.selectedId !== d.id) {
       this.select(d);
     }
   }
@@ -500,7 +510,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
           push(d, 'warning', 'update', `Running boot group ${d.activeGroup}, default is ${d.defaultGroup} – commit pending`);
         }
       }
-      if (d.job?.status === 'failed') {
+      if (this.isJobStale(d)) {
+        push(d, 'warning', 'job', `Job ${jobLabel(d.job.title, d.job.kind)} reported no progress for ${Math.round(RugixAgentsComponent.STALE_JOB_MS / 60000)} min`.replace('  ', ' '), d.job.ts);
+      }
+      if (d.job?.status === 'failed' && Date.now() - d.job.ts < RugixAgentsComponent.FAILED_JOB_RELEVANT_MS) {
         push(d, 'error', 'job', `Job failed: ${d.job.failure || jobLabel(d.job.title, d.job.kind)}`.trim(), d.job.ts);
         if (d.active) { raise('error'); }
       }
@@ -510,7 +523,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       const v = d.hardware.osVersion || 'unknown';
       os.set(v, (os.get(v) || 0) + 1);
       const js = d.job?.status;
-      if (js === 'succeeded') { jobs.succeeded++; } else if (js === 'running' || js === 'queued') { jobs.running++; }
+      if (js === 'succeeded') { jobs.succeeded++; } else if (this.isJobActive(d)) { jobs.running++; }
       else if (js === 'failed') { jobs.failed++; } else { jobs.none++; }
     }
     this.overviewStatus = [
@@ -615,7 +628,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         case 'job-changed':
           g.title = e.title || g.title;
           g.kind = e.kind || g.kind;
-          g.status = e.status || g.status;
+          // a finished job stays finished when replayed events arrive later (same rule as `foldJobEvent`)
+          if (e.status && e.status !== 'unknown' && !(isTerminalStatus(g.status as RugixJobStatus) && !isTerminalStatus(e.status))) {
+            g.status = e.status;
+          }
           if (e.failureMessage) {
             g.failure = e.failureMessage;
           }
