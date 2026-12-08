@@ -203,11 +203,17 @@
   }
   .pk-secbox { display: flex; align-items: center; gap: 10px; margin: 12px 16px 0; padding: 10px 14px; border-radius: 6px; background: rgba(245, 158, 11, .14); color: #8a4b00; font-size: 14px; mat-icon { flex: none; } a { margin-left: 6px; color: inherit; font-weight: 500; } }
   .pk-desc { white-space: pre-wrap; font-size: 14px; line-height: 20px; }
-  .ch-apps-row td { padding-top: 0; border-top: 0; }
-  .ch-apps { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 0 8px 8px; font-size: 13px;
-    .ch-apps-title { display: inline-flex; align-items: center; gap: 4px; color: rgba(0, 0, 0, .6); mat-icon { font-size: 18px; width: 18px; height: 18px; } }
-    .ch-app { display: inline-flex; align-items: center; gap: 6px; }
-    .ch-app-add { width: 150px; } }
+  .ch-apps-row td { padding: 0 24px 14px; border-top: 0; }
+  .ch-apps { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 520px; margin-left: 12px;
+    border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px; background: rgba(0, 0, 0, .025); overflow: hidden; font-size: 13px;
+    .ch-apps-title { display: flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 11px; font-weight: 600; letter-spacing: .04em;
+      text-transform: uppercase; color: rgba(0, 0, 0, .6); background: rgba(0, 0, 0, .04); border-bottom: 1px solid rgba(0, 0, 0, .08);
+      mat-icon { font-size: 16px; width: 16px; height: 16px; line-height: 16px; } }
+    .ch-app { display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 12px; min-height: 44px; border-bottom: 1px solid rgba(0, 0, 0, .06);
+      b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+      .ch-select { flex: 0 0 auto; width: 150px; } }
+    .sub { padding: 10px 12px; color: rgba(0, 0, 0, .55); }
+    .ch-app-add { display: block; width: auto; margin: 8px 12px; } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }
@@ -909,6 +915,7 @@
   :host .ch-select { width: 130px; }
   :host .channels-table th:nth-child(4), :host .channels-table td:nth-child(4) { display: none; }
   :host .channels-table .ch-input { width: 104px; }
+  :host .ch-apps { max-width: none; margin-left: 0; }
   :host .ch-add { padding: 16px; flex-wrap: wrap; }
   :host .rugix-title { font-size: 18px; padding-right: 8px; }
   :host .rugix-toolbar .t-pre { display: none; }
