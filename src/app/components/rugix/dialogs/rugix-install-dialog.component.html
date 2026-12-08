@@ -26,7 +26,7 @@
     @if (!useCustomUrl) {
       <mat-form-field appearance="outline" class="rugix-field">
         <mat-label>{{ isSystem ? 'Firmware package' : 'Software package' }}</mat-label>
-        <mat-select [(ngModel)]="selectedPackage" name="package" [disabled]="loadingPackages || installing">
+        <mat-select [(ngModel)]="selectedPackage" (selectionChange)="onPackageChange()" name="package" [disabled]="loadingPackages || installing">
           <mat-select-trigger>{{ selectedPackage?.title || selectedPackage?.tag }} <span class="version">– {{ selectedPackage?.version }}</span></mat-select-trigger>
           @for (p of packages; track p.id.id) {
             <mat-option [value]="p">{{ p.title || p.tag }} <span class="version">– {{ p.version }}</span>@if (isTarget(p)) { <span class="rugix-target-tag">channel target</span> }</mat-option>
@@ -34,6 +34,8 @@
         </mat-select>
         @if (loadingPackages) {
           <mat-hint>Loading OTA packages…</mat-hint>
+        } @else if (preselectMissing) {
+          <mat-hint class="warn-hint">No software package {{ data.preselect?.app }} {{ data.preselect?.version }} with an external URL exists. Choose a package or enter a URL.</mat-hint>
         } @else {
           <mat-hint>Only OTA packages that point to an external URL can be pulled by Rugix.</mat-hint>
         }
@@ -59,6 +61,11 @@
         <span class="slot" [matTooltip]="fromTooltip" matTooltipPosition="above">{{ fromLabel }}</span>
         <svg class="tr-arrow" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="slot">{{ toLabel }}</span>
+      </div>
+    }
+    @if (compatNotes.length) {
+      <div class="rugix-note">May not fit {{ compatNotes.length === 1 ? 'this device' : compatNotes.length + ' devices' }} (hint from the package details; Rugix checks compatibility itself):
+        @for (n of compatNotes; track n) { <div>{{ n }}</div> }
       </div>
     }
     @if (targetNote; as n) { <div [class]="n.warn ? 'rugix-note' : 'rugix-note ok'">{{ n.text }}</div> }
@@ -98,7 +105,7 @@
         }
         <mat-form-field appearance="outline" class="rugix-field">
           <mat-label>Expected bundle hash (optional)</mat-label>
-          <input matInput name="bundleHash" [(ngModel)]="bundleHash" [disabled]="installing">
+          <input matInput name="bundleHash" [(ngModel)]="bundleHash" (ngModelChange)="hashFromPackage = false" [disabled]="installing">
         </mat-form-field>
         <mat-checkbox (change)="blurSoon()" [(ngModel)]="skipCompatibilityCheck" name="skipCompat" [disabled]="installing">Skip component compatibility check</mat-checkbox>
 

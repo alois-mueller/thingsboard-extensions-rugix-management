@@ -18,6 +18,8 @@ export interface RugixWidgetSettings {
   security: RugixSecuritySettings;
   /** Release channels: channel name → Edge OS version devices on that channel should run. */
   channels: { [channel: string]: string };
+  /** App target versions per release channel: channel → app name → version. Devices on the channel should run these. */
+  appTargets: { [channel: string]: { [app: string]: string } };
   /** Channel of devices without a `channel` attribute. */
   defaultChannel: string;
   /** Tenant server attribute holding the channels edited in the Channels view (overrides `channels` / `defaultChannel`). */
@@ -69,6 +71,8 @@ export interface RugixRpcSettings {
   appGc: string;
   /** Returns the `GET /api/apps/{app}` response (generations, lifecycle); params `{app}`. */
   appInfo: string;
+  /** Returns the `GET /api/apps` response (the app list); no params. */
+  getApps: string;
   appsGc: string;
   timeout: number;
 }
@@ -138,6 +142,7 @@ export const DEFAULT_RUGIX_SETTINGS: RugixWidgetSettings = {
     appRemove: 'appRemove',
     appGc: 'appGc',
     appInfo: 'appInfo',
+    getApps: 'getApps',
     appsGc: 'appsGarbageCollect',
     timeout: 30000
   },
@@ -175,6 +180,7 @@ export const DEFAULT_RUGIX_SETTINGS: RugixWidgetSettings = {
   },
   security: {requireHttps: true, requireReason: false, bulkConfirmThreshold: 5, changeAttribute: 'rugix.lastChange'},
   channels: {stable: '', testing: ''},
+  appTargets: {},
   defaultChannel: 'stable',
   channelsAttribute: 'rugix.channels',
   sse: {
@@ -196,7 +202,8 @@ export function mergeRugixSettings(settings: Partial<RugixWidgetSettings> | unde
     sse: {...DEFAULT_RUGIX_SETTINGS.sse, ...(s.sse || {})},
     access: {...DEFAULT_RUGIX_SETTINGS.access, ...(s.access || {})},
     security: {...DEFAULT_RUGIX_SETTINGS.security, ...(s.security || {})},
-    channels: {...DEFAULT_RUGIX_SETTINGS.channels, ...(s.channels || {})}
+    channels: {...DEFAULT_RUGIX_SETTINGS.channels, ...(s.channels || {})},
+    appTargets: {...(s.appTargets || {})}
   };
 }
 
@@ -305,6 +312,8 @@ export interface RugixDevice {
   lastJobEvent?: RugixJobEvent;
   /** Overall health used by the overview donut: healthy / warning / error / offline. */
   health?: 'healthy' | 'warning' | 'error' | 'offline';
+  /** Everything that needs attention (pending commit, security bypasses, anything red in the details): listed by the one warning marker after the device name. */
+  warnings?: string[];
   /** Current / most recent job incl. progress (derived from the job events). */
   job?: RugixJobState;
   /** ms epoch of the last known activity (offline since / last seen). */
@@ -397,7 +406,7 @@ export interface RugixMachineStat {
   ts: number;
   cpu?: number;
   gwCpu?: number;
-  /** Percentage of memory in use (derived from `freeMemory`). */
+  /** Percentage of memory in use (the gateway reports it as `freeMemory`). */
   memUsed?: number;
   gwMemory?: number;
   /** Resident set size of the gateway process in MiB. */
