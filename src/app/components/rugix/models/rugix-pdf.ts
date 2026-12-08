@@ -25,6 +25,7 @@ export interface PdfDoc {
   info: string[];
   sections: PdfSection[];
   footer?: string;
+  copyright?: string;
 }
 
 const RED = '0.82 0.10 0.12';
@@ -212,6 +213,7 @@ export function buildPdf(doc: PdfDoc): Blob {
   pages.push(s);
   const count = pages.length;
   const streams = pages.map((p, i) => p
+    + (doc.copyright ? text(M, M - 25, fit(doc.copyright, CW, 7), {size: 7, color: '0.4 0.4 0.4'}) : '')
     + text(M, M - 14, fit(doc.footer || '', CW - 80, 7), {size: 7, color: '0.4 0.4 0.4'})
     + text(W - M - 56, M - 14, `Page ${i + 1} of ${count}`, {size: 7, color: '0.4 0.4 0.4'}));
 
