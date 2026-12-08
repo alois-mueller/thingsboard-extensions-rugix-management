@@ -1053,8 +1053,6 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   chDraft: { name: string; version: string }[] = [];
   /** App target versions of the draft: one row per channel and app. */
   chApps: { channel: string; app: string; version: string }[] = [];
-  /** App picked in the "add app" select of a channel (cleared after adding). */
-  chAppNew: { [channel: string]: string } = {};
   chDefault = '';
   chNew = '';
   chDirty = false;
@@ -1119,7 +1117,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     for (const [channel, apps] of Object.entries(this.settings.appTargets || {})) {
       Object.entries(apps).forEach(([app, version]) => this.chApps.push({channel, app, version}));
     }
-    this.chAppNew = {};
+
     this.chDefault = this.settings.defaultChannel;
     this.chDirty = false;
     this.chNew = '';
@@ -1168,13 +1166,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return Array.from(names).filter(n => !used.has(n)).sort((a, b) => a.localeCompare(b));
   }
 
-  addAppTarget(channel: string): void {
-    const app = this.chAppNew[channel];
+  addAppTarget(channel: string, app: string): void {
     if (!app || this.appRows(channel).some(r => r.app === app)) {
       return;
     }
     this.chApps = [...this.chApps, {channel, app, version: ''}];
-    this.chAppNew = {...this.chAppNew, [channel]: ''};
     this.chDirty = true;
   }
 

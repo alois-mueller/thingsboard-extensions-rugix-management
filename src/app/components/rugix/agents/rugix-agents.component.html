@@ -179,7 +179,7 @@
                   }
                   @if (canEditChannels && appChoices(c.name).length) {
                     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select ch-app-add">
-                      <mat-select [ngModel]="chAppNew[c.name] || ''" (ngModelChange)="chAppNew[c.name] = $event; addAppTarget(c.name)" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app" [name]="'new-' + c.name">
+                      <mat-select (selectionChange)="addAppTarget(c.name, $event.value); $event.source.value = null" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app">
                         @for (n of appChoices(c.name); track n) { <mat-option [value]="n">{{ n }}</mat-option> }
                       </mat-select>
                     </mat-form-field>
