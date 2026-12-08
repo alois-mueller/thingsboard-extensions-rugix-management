@@ -34,6 +34,8 @@ const BRAND = '0.886 0.024 0.075';
 const M = 36;
 const FONT = 8;
 const LINE = 10;
+/** Table cells wrap up to this many lines (long lists such as capabilities must not be cut off). */
+const MAX_CELL_LINES = 40;
 
 /** Logo of Alois Mueller (vector, 227.6 x 51.7), y axis already flipped for PDF. */
 const LOGO_W = 227.6;
@@ -194,7 +196,7 @@ export function buildPdf(doc: PdfDoc): Blob {
         const cells = row.map((c, ci) => {
           const o = typeof c === 'string' ? {text: c, bad: false, good: false} : {text: c.text, bad: !!c.bad, good: !!c.good};
           const tone = o.bad ? RED : o.good ? GREEN : '';
-          return {lines: wrap(o.text || '', cols[ci].width - 8, 3, !!tone), tone};
+          return {lines: wrap(o.text || '', cols[ci].width - 8, MAX_CELL_LINES, !!tone), tone};
         });
         const h = Math.max(...cells.map(c => c.lines.length), 1) * LINE + 6;
         if (ensure(h)) { drawHeader(cols); }

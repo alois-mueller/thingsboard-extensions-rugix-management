@@ -149,3 +149,49 @@ export function sectionsToRows(sections: PdfSection[]): string[][] {
   }
   return out;
 }
+
+/** A job with its log, as reported to the user (subset of the component's job group). */
+export interface ReportJob {
+  id: string;
+  title: string;
+  kind: string;
+  status: string;
+  start: number;
+  end: number;
+  failure: string;
+  lines: { ts: number; text: string; kind: string }[];
+}
+
+const MAX_LOG_LINES = 300;
+
+/** Job history and per-job log of a device; `jobs` newest first. */
+export function jobSections(jobs: ReportJob[] | null, days: number, fmt: (ts?: number) => string): PdfSection[] {
+  if (!jobs) {
+    return [{title: 'Job log', note: 'The job log could not be loaded.'}];
+  }
+  if (!jobs.length) {
+    return [{title: 'Job log', note: `No jobs in the last ${days} days.`}];
+  }
+  const dur = (j: ReportJob) => {
+    const sec = Math.max(0, Math.round((j.end - j.start) / 1000));
+    return sec < 90 ? `${sec} s` : `${Math.round(sec / 60)} min`;
+  };
+  const sections: PdfSection[] = [{
+    title: `Job log - last ${days} days (${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'})`,
+    columns: [{title: 'Started', width: 125}, {title: 'Job', width: 130}, {title: 'Status', width: 60}, {title: 'Duration', width: 55}, {title: 'Failure', width: 180}],
+    rows: jobs.map((j): PdfCell[] => [fmt(j.start), jobLabel(j.title, j.kind) || j.id,
+      {text: j.status, bad: j.status === 'failed', good: j.status === 'succeeded'}, dur(j), {text: j.failure, bad: !!j.failure}])
+  }];
+  for (const j of jobs) {
+    const shown = j.lines.slice(-MAX_LOG_LINES);
+    sections.push({
+      title: `${jobLabel(j.title, j.kind) || 'Job'} - ${fmt(j.start)}`,
+      note: `Job ${j.id}${j.lines.length > shown.length ? ` - showing the last ${shown.length} of ${j.lines.length} log lines` : ''}`,
+      ...(shown.length ? {
+        columns: [{title: 'Time', width: 120}, {title: 'Stream', width: 45}, {title: 'Message', width: 365}],
+        rows: shown.map((l): PdfCell[] => [fmt(l.ts), l.kind, {text: l.text, bad: /\b(error|fail(ed|ure)?|fatal|panic)\b/i.test(l.text)}])
+      } : {})
+    });
+  }
+  return sections;
+}
