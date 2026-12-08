@@ -151,18 +151,30 @@ export class RugixRpcService {
 
   /** Extract a job id from the heterogeneous response shapes the gateway can return. */
   static extractJobId(response: any): string | undefined {
-    if (typeof response === 'string' || typeof response === 'number') {
+    if (RugixRpcService.isJobId(response)) {
       return String(response);
     }
     const paths = ['result.value.job.id', 'result.value.jobId', 'result.value.id', 'result.job.id', 'result.jobId',
       'result.id', 'value.job.id', 'value.jobId', 'value.id', 'job.id', 'jobId', 'id', 'result.value', 'result'];
     for (const path of paths) {
       const v = path.split('.').reduce((o, k) => (o === null || o === undefined) ? undefined : o[k], response);
-      if (typeof v === 'string' || typeof v === 'number') {
+      if (RugixRpcService.isJobId(v)) {
         return String(v);
       }
     }
     return undefined;
+  }
+
+  /**
+   * A job id is a single token (UUID or number). Plain status texts like "ok" or "Success" and error messages
+   * (a gateway answer without `job.id`) must not be mistaken for one, otherwise the job dialog would wait forever.
+   */
+  static isJobId(v: any): boolean {
+    if (typeof v === 'number') {
+      return isFinite(v);
+    }
+    return typeof v === 'string' && /^[A-Za-z0-9_-]{8,}$/.test(v.trim())
+      && !/^(success|succeeded|accepted|started|queued|running|failed|failure|error|timeout|none|null|undefined|ok|true|false)$/i.test(v.trim());
   }
 
   private callForJob(settings: RugixWidgetSettings, device: RugixDevice, method: string, params: any,
