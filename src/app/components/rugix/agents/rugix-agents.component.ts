@@ -1443,6 +1443,45 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return Math.round(s / 86400) + ' d ago';
   }
 
+  /** Release time of the installed firmware: creation time of the OTA package carrying the device's Edge OS version. */
+  private firmwareReleased(d: RugixDevice): number | undefined {
+    const v = (d.hardware.osVersion || '').trim();
+    if (!v) { return undefined; }
+    const p = this.packagesAll.find(x => x.type === OtaUpdateType.FIRMWARE && (x.version === v || x.title === v));
+    return p?.createdTime;
+  }
+
+  /** Compliance report of the filtered devices as CSV (audit evidence: version, patch age, commit state, security flags, offline time). */
+  exportCompliance(): void {
+    const now = Date.now();
+    const days = (ts?: number) => ts ? String(Math.floor((now - ts) / 86400000)) : '';
+    const iso = (ts?: number) => ts ? new Date(ts).toISOString() : '';
+    const head = ['Device', 'Label', 'Serial', 'Status', 'Edge OS version', 'Channel', 'Channel target', 'Firmware state',
+      'Firmware released', 'Patch age (days)', 'Apps outdated', 'Commit pending', 'Auto-commit', 'Security bypass',
+      'State management', 'Components consistent', 'Online', 'Offline since', 'Offline duration (days)', 'Open issues', 'Report time'];
+    const rows = this.filtered.map(d => {
+      const released = this.firmwareReleased(d);
+      const offline = d.active ? undefined : (d.stateSince || d.lastSeen);
+      return [d.name, d.label, d.hardware.serial || '', d.health || '', d.hardware.osVersion || '', this.channelOf(d), d.target || '', d.firmware || '',
+        iso(released), days(released), String(d.appsOutdated || 0), d.commitPending ? 'yes' : 'no',
+        d.autoCommit === undefined ? '' : d.autoCommit ? 'yes' : 'no', d.insecure === undefined ? '' : d.insecure ? 'yes' : 'no',
+        d.stateStatus || '', d.componentsConsistent === undefined ? '' : d.componentsConsistent ? 'yes' : 'no',
+        d.active ? 'yes' : 'no', iso(offline), days(offline),
+        (d.issues || []).filter(i => i.category !== 'connectivity').map(i => `${i.severity}: ${i.message}`).join(' | '), new Date(now).toISOString()];
+    });
+    // Quote every cell and neutralise spreadsheet formulas (CSV injection).
+    const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`;
+    const csv = '\ufeff' + [head, ...rows].map(r => r.map(cell).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rugix-compliance-${new Date(now).toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   sortKey = 'name';
   sortDir: 'asc' | 'desc' = 'asc';
 

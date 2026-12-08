@@ -285,6 +285,7 @@
       <button mat-icon-button type="button" class="search-toggle" (click)="toggleSearch()" matTooltip="Search" aria-label="Search">
         <mat-icon>{{ searchOpen ? 'close' : 'search' }}</mat-icon>
       </button>
+      <button mat-icon-button type="button" (click)="exportCompliance()" [disabled]="!filtered.length" matTooltip="Export compliance report (CSV)" aria-label="Export compliance report"><mat-icon>download</mat-icon></button>
       <button mat-icon-button type="button" (click)="refresh()" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     } @else {
       <span class="rugix-title">{{ checked.size }} selected</span>
