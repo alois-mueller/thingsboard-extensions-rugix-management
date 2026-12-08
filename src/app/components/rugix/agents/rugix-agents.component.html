@@ -543,23 +543,14 @@
         </div>
       }
 
-      @if (d.commitPending) {
-        <div class="banner warn">
-          <mat-icon>info</mat-icon>
-          <span>The device runs boot group <b>{{ d.activeGroup }}</b>, the default is <b>{{ d.defaultGroup }}</b>. Commit to keep the new system, otherwise it falls back on the next reboot.</span>
-          <span class="flex-1"></span>
-          <button mat-flat-button color="primary" [disabled]="blocked(d, 'power', 'system_commit')" (click)="commit(d)">Commit</button>
-        </div>
-      }
 
       @let tasks = tasksOf(d);
       <div class="tasks-card" aria-label="Tasks">
         <div class="tasks-head"><mat-icon>task_alt</mat-icon>Tasks@if (tasks.length) { <span class="task-count">{{ tasks.length }}</span> }</div>
         @for (t of tasks; track t.id) {
           <div class="task-row">
-            <mat-icon class="task-icon">{{ t.icon }}</mat-icon>
             <div class="task-text"><b>{{ t.title }}</b><span class="sub">{{ t.detail }}</span></div>
-            <button mat-flat-button color="primary" type="button" [disabled]="t.blocked || busy.has(d.id)" (click)="runTask(d, t)">{{ t.button }}</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="t.blocked || busy.has(d.id)" (click)="runTask(d, t)"><mat-icon>{{ t.icon }}</mat-icon>{{ t.button }}</button>
           </div>
         } @empty {
           <div class="task-empty">No open tasks – firmware and apps match the channel target.</div>

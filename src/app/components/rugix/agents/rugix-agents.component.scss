@@ -223,9 +223,8 @@
     .tasks-head { display: flex; align-items: center; gap: 8px; padding: 8px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(0, 0, 0, .6);
       mat-icon { font-size: 18px; width: 18px; height: 18px; line-height: 18px; } }
     .task-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap;
-      .task-icon { flex: none; color: #ef6c00; }
       .task-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; line-height: 20px; font-size: 14px; .sub { font-size: 12px; } }
-      button { flex: none; border-radius: 2px; } }
+      button { flex: none; } }
     .task-empty { padding: 6px 0 4px; font-size: 13px; color: rgba(0, 0, 0, .6); } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
