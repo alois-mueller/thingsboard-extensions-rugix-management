@@ -54,6 +54,23 @@
       <mat-label>Release notes URL</mat-label>
       <input matInput name="notes" autocomplete="off" [(ngModel)]="notes" [disabled]="saving">
     </mat-form-field>
+    <mat-form-field appearance="outline" class="rugix-field" subscriptSizing="dynamic">
+      <mat-label>Bundle hash</mat-label>
+      <input matInput name="hash" autocomplete="off" [(ngModel)]="hash" [disabled]="saving" placeholder="sha512-256:…">
+      <mat-hint>Prefilled as expected hash when installing.</mat-hint>
+      @if (hashIssue) { <mat-hint class="rugix-hint-error">{{ hashIssue }}</mat-hint> }
+    </mat-form-field>
+    <div class="rugix-grid-sum">
+      <mat-form-field appearance="outline" class="rugix-field" subscriptSizing="dynamic">
+        <mat-label>Architectures</mat-label>
+        <input matInput name="arch" autocomplete="off" [(ngModel)]="arch" [disabled]="saving" placeholder="aarch64, armv7">
+        @if (archIssue) { <mat-hint class="rugix-hint-error">{{ archIssue }}</mat-hint> }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="rugix-field" subscriptSizing="dynamic">
+        <mat-label>Hardware</mat-label>
+        <input matInput name="hardware" autocomplete="off" [(ngModel)]="hardware" [disabled]="saving" placeholder="RevPi Connect, RevPi Core">
+      </mat-form-field>
+    </div>
     <mat-checkbox (change)="blurSoon()" name="security" [(ngModel)]="security" [disabled]="saving">Security update</mat-checkbox>
     @if (security) {
       <mat-form-field appearance="outline" class="rugix-field" subscriptSizing="dynamic">

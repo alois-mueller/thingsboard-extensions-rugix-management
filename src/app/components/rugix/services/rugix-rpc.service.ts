@@ -10,6 +10,7 @@ import { catchError, map, mergeMap } from 'rxjs/operators';
 import { Device } from '@shared/models/device.models';
 import { EntityId } from '@shared/models/id/entity-id';
 import {
+  RugixApp,
   RugixAppAction,
   RugixAppInfo,
   RugixMachineStat,
@@ -19,7 +20,7 @@ import {
   RugixSystemAction,
   RugixWidgetSettings
 } from '../models/rugix.models';
-import { parseAppInfo, parseJobEvent, parseMachineStat, uuidv4 } from '../models/rugix-parse';
+import { parseAppInfo, parseApps, parseJobEvent, parseMachineStat, uuidv4 } from '../models/rugix-parse';
 
 export interface RugixJobHandle {
   jobId: string;
@@ -83,6 +84,16 @@ export class RugixRpcService {
     return this.deviceService.sendTwoWayRpcCommand(device.id, {
       method: settings.rpc.appInfo, params: {app}, timeout: settings.rpc.timeout
     }, {ignoreErrors: true} as any).pipe(map(response => parseAppInfo(response)));
+  }
+
+  /** Current app list (`GET /api/apps` through the gateway RPC `getApps`). */
+  getApps(settings: RugixWidgetSettings, device: RugixDevice): Observable<RugixApp[]> {
+    if (!settings.rpc.getApps) {
+      return throwError(() => new Error('RPC method "getApps" is not configured in the widget settings.'));
+    }
+    return this.deviceService.sendTwoWayRpcCommand(device.id, {
+      method: settings.rpc.getApps, params: {}, timeout: settings.rpc.timeout
+    }, {ignoreErrors: true} as any).pipe(map((response: any) => parseApps(response && typeof response === 'object' && 'result' in response ? response.result : response)));
   }
 
   appsGarbageCollect(settings: RugixWidgetSettings, device: RugixDevice, keep?: number): Observable<RugixJobHandle> {
@@ -233,7 +244,7 @@ export class RugixRpcService {
   }
 
   /** Channel configuration stored as tenant server attribute (`null` when not stored or not readable). */
-  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string } | null> {
+  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string; appTargets: { [channel: string]: { [app: string]: string } } } | null> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.getEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [settings.channelsAttribute], {ignoreLoading: true, ignoreErrors: true}).pipe(
       map(attrs => {
@@ -241,13 +252,24 @@ export class RugixRpcService {
         if (typeof v === 'string') {
           try { v = JSON.parse(v); } catch { v = null; }
         }
-        return v && typeof v === 'object' && v.channels && typeof v.channels === 'object' ? {channels: v.channels, defaultChannel: v.defaultChannel} : null;
+        if (!(v && typeof v === 'object' && v.channels && typeof v.channels === 'object')) {
+          return null;
+        }
+        const appTargets: { [channel: string]: { [app: string]: string } } = {};
+        if (v.appTargets && typeof v.appTargets === 'object') {
+          for (const [ch, apps] of Object.entries<any>(v.appTargets)) {
+            if (apps && typeof apps === 'object') {
+              appTargets[ch] = Object.fromEntries(Object.entries<any>(apps).filter(([, ver]) => typeof ver === 'string' && ver));
+            }
+          }
+        }
+        return {channels: v.channels, defaultChannel: v.defaultChannel, appTargets};
       }),
       catchError(() => of(null))
     );
   }
 
-  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string }): Observable<any> {
+  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string; appTargets?: { [channel: string]: { [app: string]: string } } }): Observable<any> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.saveEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [{key: settings.channelsAttribute, value: config}]);
   }

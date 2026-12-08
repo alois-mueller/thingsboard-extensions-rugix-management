@@ -7,7 +7,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { catchError, mergeMap } from 'rxjs/operators';
 import { throwError } from 'rxjs';
 import { OtaPackageInfo, OtaUpdateType } from '@shared/public-api';
-import { joinDescription, splitDescription, urlIssue } from '../models/rugix-parse';
+import { joinDescription, splitDescription, splitList, urlIssue } from '../models/rugix-parse';
 import { RugixRpcService } from '../services/rugix-rpc.service';
 
 export interface RugixPackageDialogData {
@@ -37,6 +37,9 @@ export class RugixPackageDialogComponent implements OnInit {
   security = false;
   advisory = '';
   notes = '';
+  hash = '';
+  arch = '';
+  hardware = '';
   profileId = '';
   profiles: { id: string; name: string }[] = [];
   saving = false;
@@ -58,6 +61,9 @@ export class RugixPackageDialogComponent implements OnInit {
       this.security = !!d.meta.security;
       this.advisory = d.meta.advisory || '';
       this.notes = d.meta.notes || '';
+      this.hash = d.meta.hash || '';
+      this.arch = (d.meta.arch || []).join(', ');
+      this.hardware = (d.meta.hardware || []).join(', ');
     }
   }
 
@@ -78,7 +84,7 @@ export class RugixPackageDialogComponent implements OnInit {
     const num = this.size === null || this.size === undefined || (this.size as any) === '' ? undefined : Number(this.size);
     return joinDescription(this.description, {
       signed: this.signed ? this.signed === 'yes' : undefined, size: num, security: this.security,
-      advisory: this.advisory, notes: this.notes
+      advisory: this.advisory, notes: this.notes, hash: this.hash, arch: splitList(this.arch).map(a => a.toLowerCase()), hardware: splitList(this.hardware)
     });
   }
 
@@ -91,12 +97,20 @@ export class RugixPackageDialogComponent implements OnInit {
     return '';
   }
 
+  get hashIssue(): string {
+    return this.hash.trim() && !/^[A-Za-z0-9:+/=_.-]{8,200}$/.test(this.hash.trim()) ? 'The bundle hash may only contain letters, digits and : + / = _ . -' : '';
+  }
+
+  get archIssue(): string {
+    return splitList(this.arch).some(a => !/^[A-Za-z0-9_-]{2,20}$/.test(a)) ? 'Architectures are names like aarch64, armv7 or x86_64.' : '';
+  }
+
   get sizeIssue(): string {
     return this.size !== null && (this.size as any) !== '' && !(Number(this.size) >= 0) ? 'Size must be a number of bytes.' : '';
   }
 
   get valid(): boolean {
-    if (this.linkIssue || this.sizeIssue) {
+    if (this.linkIssue || this.sizeIssue || this.hashIssue || this.archIssue) {
       return false;
     }
     const url = this.url.trim();
