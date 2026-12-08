@@ -212,12 +212,14 @@
       text-transform: uppercase; color: rgba(0, 0, 0, .6);
       mat-icon { font-size: 16px; width: 16px; height: 16px; line-height: 16px; } }
     .ch-app { display: flex; align-items: center; gap: 12px; padding: 2px 8px 2px 0; min-height: 40px;
-      b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-      .ch-select { flex: 0 0 auto; width: 150px; } }
+      // the name column has the width of the channel name column above, so the version selects line up
+      b { flex: 0 0 124px; width: 124px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+      .ch-select { flex: 0 0 auto; width: 180px; } }
     .sub { padding: 2px 0; color: rgba(0, 0, 0, .55); }
     .ch-app-add { display: block; width: 180px; margin: 4px 0 0; } }
   .rugix-table.apps-table .w-actions { width: 104px; }
   .apps-table .app-update { color: #ef6c00; }
+  .apps-table td.nowrap .pill { margin-left: 8px; }
   .task-count { display: inline-block; flex: none; min-width: 16px; padding: 0 5px; border-radius: 2px; background: #546e7a; color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center; vertical-align: middle; }
   .name .task-count { margin-left: 8px; }
   // neutral blue-grey box (warnings and errors have their own colors)
@@ -234,7 +236,7 @@
     &.has-error { background: rgba(209, 39, 48, .07); }
     .issue-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; line-height: 20px; }
     .issue-icon { flex: none; font-size: 20px; width: 20px; height: 20px; line-height: 20px; &.error { color: #d12730; } &.warning { color: #ef6c00; } }
-    .issue-cat { flex: none; min-width: 78px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: rgba(0, 0, 0, .6); } // same as .group-title
+    .issue-cat { flex: none; min-width: 96px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: rgba(0, 0, 0, .6); } // same as .group-title
     .issue-msg { flex: 1 1 0; min-width: 0; color: rgba(0, 0, 0, .87); }
     .issue-time { flex: none; font-size: 12px; color: rgba(0, 0, 0, .55); } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
@@ -526,7 +528,7 @@
 
     &.ok { color: #146c2e; background: rgba(25, 128, 56, .08); }
     &.err { color: #b3202a; background: rgba(209, 39, 48, .08); }
-    &.warn { color: #b45309; background: rgba(245, 158, 11, .14); margin-left: 8px; }
+    &.warn { color: #b45309; background: rgba(245, 158, 11, .14); }
   }
 
   .rugix-toolbar { flex: none; }
@@ -939,6 +941,12 @@
   :host .channels-table th:nth-child(4), :host .channels-table td:nth-child(4) { display: none; }
   :host .channels-table .ch-input { width: 104px; }
   :host .ch-apps { max-width: none; margin-left: 0; }
+  :host .ch-apps .ch-app .ch-select { width: 130px; }
+  :host .ch-apps .ch-app b { flex-basis: 84px; width: 84px; }
+  :host .issues-box .issue-row { flex-wrap: wrap; row-gap: 0; }
+  :host .issues-box .issue-cat { min-width: 0; }
+  :host .issues-box .issue-msg { flex: 1 1 100%; padding-left: 30px; }
+  :host .issues-box .issue-time { padding-left: 30px; }
   :host .ch-add { padding: 16px; flex-wrap: wrap; }
   :host .rugix-title { font-size: 18px; padding-right: 8px; }
   :host .rugix-toolbar .t-pre { display: none; }
