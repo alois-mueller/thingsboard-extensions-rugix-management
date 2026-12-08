@@ -196,7 +196,10 @@ export function mergeRugixSettings(settings: Partial<RugixWidgetSettings> | unde
     sse: {...DEFAULT_RUGIX_SETTINGS.sse, ...(s.sse || {})},
     access: {...DEFAULT_RUGIX_SETTINGS.access, ...(s.access || {})},
     security: {...DEFAULT_RUGIX_SETTINGS.security, ...(s.security || {})},
-    channels: {...DEFAULT_RUGIX_SETTINGS.channels, ...(s.channels || {})}
+    // own channels replace the defaults (otherwise `stable` / `testing` would always show up as empty phantom channels)
+    channels: s.channels && Object.keys(s.channels).length ? {...s.channels} : {...DEFAULT_RUGIX_SETTINGS.channels},
+    defaultChannel: s.channels && Object.keys(s.channels).length && !Object.prototype.hasOwnProperty.call(s.channels, s.defaultChannel || DEFAULT_RUGIX_SETTINGS.defaultChannel)
+      ? Object.keys(s.channels)[0] : (s.defaultChannel || DEFAULT_RUGIX_SETTINGS.defaultChannel)
   };
 }
 
