@@ -550,7 +550,7 @@
           <mat-icon>info</mat-icon>
           <span>The device runs boot group <b>{{ d.activeGroup }}</b>, the default is <b>{{ d.defaultGroup }}</b>. Commit to keep the new system, otherwise it falls back on the next reboot.</span>
           <span class="flex-1"></span>
-          <button mat-flat-button color="primary" [disabled]="blocked(d, 'power', 'system_commit')" (click)="runSystemAction(systemActions[2], d)">Commit</button>
+          <button mat-flat-button color="primary" [disabled]="blocked(d, 'power', 'system_commit')" (click)="commit(d)">Commit</button>
         </div>
       }
 

@@ -58,7 +58,7 @@ interface DeviceTask {
   title: string;
   detail: string;
   button: string;
-  kind: 'firmware' | 'app-update' | 'app-start';
+  kind: 'commit' | 'firmware' | 'app-update' | 'app-start';
   app?: RugixApp;
   blocked: boolean;
 }
@@ -1812,6 +1812,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   tasksOf(d: RugixDevice): DeviceTask[] {
     const tasks: DeviceTask[] = [];
     const install = this.blocked(d, 'install');
+    if (d.commitPending) {
+      tasks.push({id: 'commit', icon: 'task_alt', kind: 'commit', button: 'Commit', blocked: this.blocked(d, 'power', 'system_commit'),
+        title: 'Commit the new system',
+        detail: `Running boot group ${d.activeGroup}, the default is ${d.defaultGroup} – without a commit the device falls back on the next boot`});
+    }
     if (d.firmware === 'differs' && d.target) {
       tasks.push({id: 'firmware', icon: 'download_for_offline', kind: 'firmware', button: 'Upgrade Firmware', blocked: install,
         title: `Upgrade firmware to ${d.target}`,
@@ -1834,11 +1839,20 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return tasks;
   }
 
+  commit(d: RugixDevice): void {
+    const info = this.systemActions.find(a => a.action === 'commit');
+    if (info) {
+      this.runSystemAction(info, d);
+    }
+  }
+
   runTask(d: RugixDevice, t: DeviceTask): void {
     if (t.blocked) {
       return;
     }
-    if (t.kind === 'firmware') {
+    if (t.kind === 'commit') {
+      this.commit(d);
+    } else if (t.kind === 'firmware') {
       this.openInstall([d], 'system');
     } else if (t.kind === 'app-update' && t.app) {
       this.updateApp(d, t.app);
