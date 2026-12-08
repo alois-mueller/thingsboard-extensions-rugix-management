@@ -205,17 +205,17 @@
   .pk-desc { white-space: pre-wrap; font-size: 14px; line-height: 20px; }
   // the generic `.rugix-table td` rule (fixed row height, no padding, centered) comes later in the file, so this needs the extra class
   .channels-table .ch-main-row td { border-bottom-color: transparent; }
-  .channels-table .ch-apps-row td { height: auto; padding: 0 12px 24px 12px; vertical-align: top; }
+  .channels-table .ch-apps-row td { height: auto; padding: 0 12px 10px 12px; vertical-align: top; }
   .ch-apps { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 520px;
     font-size: 13px;
-    .ch-apps-title { display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 0; font-size: 11px; font-weight: 600; letter-spacing: .04em;
+    .ch-apps-title { display: flex; align-items: center; gap: 6px; padding: 0 12px 2px 0; font-size: 11px; font-weight: 600; letter-spacing: .04em;
       text-transform: uppercase; color: rgba(0, 0, 0, .6);
       mat-icon { font-size: 16px; width: 16px; height: 16px; line-height: 16px; } }
-    .ch-app { display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 0; min-height: 44px;
+    .ch-app { display: flex; align-items: center; gap: 12px; padding: 2px 8px 2px 0; min-height: 40px;
       b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
       .ch-select { flex: 0 0 auto; width: 150px; } }
-    .sub { padding: 6px 0; color: rgba(0, 0, 0, .55); }
-    .ch-app-add { display: block; width: 180px; margin: 8px 0 0; } }
+    .sub { padding: 2px 0; color: rgba(0, 0, 0, .55); }
+    .ch-app-add { display: block; width: 180px; margin: 4px 0 0; } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }
