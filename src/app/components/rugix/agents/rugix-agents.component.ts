@@ -28,7 +28,8 @@ import {
 import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState, RugixJobStatus } from '../models/rugix.models';
 import { RugixDonutSegment } from '../charts/rugix-donut.component';
 import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, appTarget, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState } from '../models/rugix-parse';
-import { buildTablePdf } from '../models/rugix-pdf';
+import { buildPdf, PdfCell } from '../models/rugix-pdf';
+import { deviceSections, sectionsToRows } from '../models/rugix-report';
 import { REVPI_ICON, RUGIX_LOGO } from '../models/rugix-icons';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 import {
@@ -1471,6 +1472,12 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return {head, rows};
   }
 
+  /** Semicolon separated (Excel, de), every cell quoted, spreadsheet formulas neutralised (CSV injection). */
+  private toCsv(rows: string[][]): string {
+    const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? '\'' + v : v).replace(/"/g, '""')}"`;
+    return '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n');
+  }
+
   private saveBlob(blob: Blob, name: string): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1487,29 +1494,65 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const {head, rows} = this.complianceRows(now);
     const stamp = new Date(now).toISOString().slice(0, 10);
     if (format === 'csv') {
-      // Quote every cell and neutralise spreadsheet formulas (CSV injection).
-      const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? '\'' + v : v).replace(/"/g, '""')}"`;
-      const csv = '\ufeff' + [[...head, 'Report time'], ...rows.map(r => [...r, new Date(now).toISOString()])].map(r => r.map(cell).join(';')).join('\r\n');
+      const csv = this.toCsv([[...head, 'Report time'], ...rows.map(r => [...r, new Date(now).toISOString()])]);
       this.saveBlob(new Blob([csv], {type: 'text/csv;charset=utf-8'}), `rugix-compliance-${stamp}.csv`);
       return;
     }
     const list = this.filtered;
     const count = (f: (d: RugixDevice) => boolean) => list.filter(f).length;
     const pick = ['Device', 'Serial', 'Status', 'Edge OS version', 'Channel target', 'Patch age (days)', 'Apps outdated', 'Commit pending', 'Security bypass', 'Offline duration (days)', 'Open issues'];
-    const widths: {[k: string]: number} = {'Device': 110, 'Serial': 52, 'Status': 48, 'Edge OS version': 62, 'Channel target': 62, 'Patch age (days)': 60, 'Apps outdated': 50, 'Commit pending': 50, 'Security bypass': 50, 'Offline duration (days)': 56, 'Open issues': 250};
-    const shortHead: {[k: string]: string} = {'Edge OS version': 'Edge OS', 'Channel target': 'Target', 'Patch age (days)': 'Patch age (d)', 'Apps outdated': 'Apps old', 'Commit pending': 'Commit', 'Security bypass': 'Bypass', 'Offline duration (days)': 'Offline (d)'};
+    const widths: {[k: string]: number} = {'Device': 125, 'Serial': 52, 'Status': 48, 'Edge OS version': 62, 'Channel target': 62, 'Patch age (days)': 60, 'Apps outdated': 50, 'Commit pending': 50, 'Security bypass': 50, 'Offline duration (days)': 56, 'Open issues': 250};
+    const shortHead: {[k: string]: string} = {'Edge OS version': 'Edge OS', 'Channel target': 'Target', 'Patch age (days)': 'Patch (d)', 'Apps outdated': 'Apps old', 'Commit pending': 'Commit', 'Security bypass': 'Bypass', 'Offline duration (days)': 'Offline (d)'};
     const idx = pick.map(h => head.indexOf(h));
-    const blob = buildTablePdf({
+    const col = (h: string) => head.indexOf(h);
+    const isBad = (h: string, v: string, r: string[]): boolean => {
+      switch (h) {
+        case 'Status': return v === 'error' || v === 'warning' || v === 'offline';
+        case 'Edge OS version': return r[col('Firmware state')] === 'differs';
+        case 'Apps outdated': return Number(v) > 0;
+        case 'Commit pending': case 'Security bypass': return v === 'yes';
+        case 'Offline duration (days)': return r[col('Online')] === 'no';
+        case 'Open issues': return v !== '';
+        default: return false;
+      }
+    };
+    const blob = buildPdf({
+      landscape: true,
       title: 'Rugix compliance report',
       info: [
         `Generated ${new Date(now).toLocaleString()} (${new Date(now).toISOString()}) - ${list.length} ${list.length === 1 ? 'device' : 'devices'}${this.search || this.tasksFilter ? ' (filtered view)' : ''}`,
         `Healthy ${count(d => d.health === 'healthy')} - Warning ${count(d => d.health === 'warning')} - Error ${count(d => d.health === 'error')} - Offline ${count(d => d.health === 'offline')} - Update pending commit ${count(d => d.commitPending)} - Security bypass enabled ${count(d => !!d.insecure)} - Firmware differs from channel target ${count(d => d.firmware === 'differs')}`
       ],
-      columns: pick.map(h => ({title: shortHead[h] || h, width: widths[h]})),
-      rows: rows.map(r => idx.map(i => r[i])),
+      sections: [{
+        columns: pick.map(h => ({title: shortHead[h] || h, width: widths[h]})),
+        rows: rows.map(r => pick.map((h, k): PdfCell => ({text: r[idx[k]], bad: isBad(h, r[idx[k]], r)})))
+      }],
       footer: `${this.settings.title} - patch age = days since the installed firmware package was added to ThingsBoard`
     });
     this.saveBlob(blob, `rugix-compliance-${stamp}.pdf`);
+  }
+
+  /** All details of one device as PDF or CSV. */
+  exportDevice(d: RugixDevice, format: 'csv' | 'pdf'): void {
+    const now = Date.now();
+    const sections = deviceSections(d, {
+      now, channel: this.channelOf(d), released: this.firmwareReleased(d),
+      tasks: this.tasksOf(d).map(t => ({title: t.title, detail: t.detail})),
+      problemTitle: p => this.problemTitle(p), problemText: p => this.problemText(p),
+      fmt: ts => ts ? this.fmt(ts, true) : ''
+    });
+    const base = `rugix-${(d.name || d.id).replace(/[^A-Za-z0-9._-]+/g, '_')}-${new Date(now).toISOString().slice(0, 10)}`;
+    if (format === 'csv') {
+      const rows = [['Section', 'Item', 'Property', 'Value'], ['Device', '', 'Report time', new Date(now).toISOString()], ...sectionsToRows(sections)];
+      this.saveBlob(new Blob([this.toCsv(rows)], {type: 'text/csv;charset=utf-8'}), base + '.csv');
+      return;
+    }
+    this.saveBlob(buildPdf({
+      title: `Device report: ${d.label || d.name}`,
+      info: [`${d.name}${(d.hardware.serial ? ' - serial ' + d.hardware.serial : '')}`, `Generated ${new Date(now).toLocaleString()} (${new Date(now).toISOString()})`],
+      sections,
+      footer: `${this.settings.title} - patch age = days since the installed firmware package was added to ThingsBoard`
+    }), base + '.pdf');
   }
 
   sortKey = 'name';

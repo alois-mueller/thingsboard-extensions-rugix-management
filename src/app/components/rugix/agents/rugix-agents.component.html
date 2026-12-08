@@ -488,6 +488,11 @@
         </div>
         <span class="flex-1"></span>
         <span class="status-chip" [class.online]="d.active"><span class="dot"></span><span class="st-text">{{ d.active ? 'Online' : 'Offline' }}</span></span>
+        <button mat-icon-button type="button" [matMenuTriggerFor]="deviceExportMenu" matTooltip="Export device report" aria-label="Export device report"><mat-icon>download</mat-icon></button>
+        <mat-menu #deviceExportMenu="matMenu">
+          <button mat-menu-item (click)="exportDevice(d, 'pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF report</button>
+          <button mat-menu-item (click)="exportDevice(d, 'csv')"><mat-icon>table_view</mat-icon>CSV (all details)</button>
+        </mat-menu>
         <button mat-icon-button type="button" (click)="closeDetails()" aria-label="Close details"><mat-icon>close</mat-icon></button>
       </mat-toolbar>
       <div class="details-buttons">

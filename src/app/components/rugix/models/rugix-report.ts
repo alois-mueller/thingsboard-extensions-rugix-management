@@ -1,0 +1,151 @@
+///
+/// Rugix management extension for ThingsBoard
+///
+
+import { PdfCell, PdfSection } from './rugix-pdf';
+import { RugixComponentProblem, RugixDevice } from './rugix.models';
+import { appStatusLabel, appStatusMessage, capabilityLabel, formatBytes, hashParts, jobLabel } from './rugix-parse';
+
+/** What the report needs from the component (channel resolution, open tasks, readable problem texts, time formatting). */
+export interface DeviceReportContext {
+  now: number;
+  channel: string;
+  /** Release time of the installed firmware package (ms), if known. */
+  released?: number;
+  tasks: { title: string; detail: string }[];
+  problemTitle: (p: RugixComponentProblem) => string;
+  problemText: (p: RugixComponentProblem) => string;
+  fmt: (ts?: number) => string;
+}
+
+const yn = (v?: boolean) => v === undefined ? 'unknown' : v ? 'yes' : 'no';
+const days = (now: number, ts?: number) => ts ? `${Math.floor((now - ts) / 86400000)} days` : '';
+
+/** All details of one device as report sections (rendered to PDF and flattened to CSV). */
+export function deviceSections(d: RugixDevice, c: DeviceReportContext): PdfSection[] {
+  const hw = d.hardware;
+  const since = d.stateSince || d.lastSeen;
+  const issues = (d.issues || []);
+  const bad = d.health === 'error' || d.health === 'warning' || d.health === 'offline';
+  const job = d.job;
+  const jobBad = job?.status === 'failed';
+  const apps = d.apps || [];
+  const sections: PdfSection[] = [];
+
+  sections.push({title: 'Device', kv: [
+    {label: 'Name', value: d.name},
+    {label: 'Label', value: d.label},
+    {label: 'Status', value: d.health || 'unknown', bad},
+    {label: 'Connection', value: d.active ? 'online' : 'offline', bad: !d.active},
+    {label: d.active ? 'Online since' : 'Offline since', value: c.fmt(since), bad: !d.active},
+    {label: 'Offline duration', value: d.active ? '' : days(c.now, since), bad: !d.active},
+    {label: 'Device id', value: d.id}
+  ].filter(r => r.value !== '' || r.label === 'Label')});
+
+  sections.push({title: `Warnings and errors (${issues.length})`,
+    ...(issues.length ? {
+      columns: [{title: 'Severity', width: 60}, {title: 'Category', width: 70}, {title: 'Message', width: 310}, {title: 'Since', width: 90}],
+      rows: issues.map((i): PdfCell[] => [{text: i.severity, bad: true}, i.category, {text: i.message, bad: true}, c.fmt(i.ts)])
+    } : {note: 'No open warnings or errors.'})});
+
+  sections.push({title: `Open tasks (${c.tasks.length})`,
+    ...(c.tasks.length ? {
+      columns: [{title: 'Task', width: 140}, {title: 'Detail', width: 390}],
+      rows: c.tasks.map((t): PdfCell[] => [t.title, t.detail])
+    } : {note: 'No open tasks.'})});
+
+  sections.push({title: 'Firmware and updates', kv: [
+    {label: 'Edge OS version', value: hw.osVersion || 'unknown', bad: d.firmware === 'differs'},
+    {label: 'Release channel', value: c.channel},
+    {label: 'Channel target', value: d.target || ''},
+    {label: 'Firmware state', value: d.firmware === 'current' ? 'up to date' : d.firmware === 'differs' ? 'differs from channel target' : 'unknown', bad: d.firmware === 'differs'},
+    {label: 'Firmware released', value: c.released ? c.fmt(c.released) : ''},
+    {label: 'Patch age', value: days(c.now, c.released)},
+    {label: 'Apps differing from target', value: String(d.appsOutdated || 0), bad: !!d.appsOutdated},
+    {label: 'Commit pending', value: yn(d.commitPending), bad: d.commitPending},
+    {label: 'Auto-commit', value: yn(d.autoCommit)},
+    {label: 'Last job', value: job ? `${jobLabel(job.title, job.kind)} - ${job.status}${job.failure ? ': ' + job.failure : ''} (${c.fmt(job.ts)})` : 'none', bad: jobBad}
+  ].filter(r => r.value !== '')});
+
+  const feats = d.daemon || {};
+  sections.push({title: 'Security', kv: [
+    {label: 'Security bypass', value: d.insecure === undefined ? 'unknown' : d.insecure ? 'enabled (development only)' : 'disabled', bad: !!d.insecure},
+    {label: 'State management', value: `${d.stateStatus || 'unknown'}${d.stateMessage && d.stateStatus === 'error' ? ': ' + d.stateMessage : ''}`, bad: d.stateStatus === 'error'},
+    {label: 'Components consistent', value: yn(d.componentsConsistent), bad: d.componentsConsistent === false},
+    ...Object.keys(feats).map(k => ({label: `Daemon: ${k.replace(/_/g, ' ')}`, value: (feats as any)[k] ? 'enabled' : 'disabled'}))
+  ]});
+
+  sections.push({title: 'Boot and storage', kv: [
+    {label: 'Boot flow', value: d.bootFlow || ''},
+    {label: 'Active boot group', value: d.activeGroup || ''},
+    {label: 'Default boot group', value: d.defaultGroup || ''},
+    {label: 'Boot groups', value: (d.bootGroups || []).join(', ')},
+    {label: 'Data partition', value: d.dataPartition || ''}
+  ].filter(r => r.value !== '')});
+  if (d.slots?.length) {
+    sections.push({
+      columns: [{title: 'Slot', width: 70}, {title: 'Active', width: 40}, {title: 'Size', width: 60}, {title: 'Updated', width: 110}, {title: 'Hash', width: 250}],
+      rows: d.slots.map((s): PdfCell[] => [s.name, s.active ? 'yes' : 'no', formatBytes(s.size), s.updatedAt || '',
+        Object.keys(s.hashes || {}).map(k => { const h = hashParts(k, (s.hashes as any)[k]); return `${h.algo}:${h.digest}`; }).join(' ')])
+    });
+  }
+
+  sections.push({title: 'Hardware and software', kv: [
+    {label: 'Vendor', value: hw.vendor || ''},
+    {label: 'Model', value: hw.model || ''},
+    {label: 'Board version', value: hw.boardVersion || ''},
+    {label: 'Serial number', value: hw.serial || ''},
+    {label: 'Product id', value: hw.productId || ''},
+    {label: 'CPU module', value: hw.cpuModule || ''},
+    {label: 'Architecture', value: hw.arch || ''},
+    {label: 'Rugix Ctrl', value: hw.rugixCtrl || ''},
+    {label: 'Rugix Admin', value: d.adminVersion || ''},
+    {label: 'API version', value: d.apiVersion || ''},
+    {label: 'Docker', value: hw.docker || ''},
+    {label: 'piControl', value: hw.picontrol || ''}
+  ].filter(r => r.value !== '')});
+
+  sections.push({title: `Apps (${apps.length})`,
+    ...(apps.length ? {
+      columns: [{title: 'App', width: 110}, {title: 'Version', width: 70}, {title: 'Target', width: 70}, {title: 'Version state', width: 70}, {title: 'Status', width: 150}, {title: 'Gen.', width: 40}],
+      rows: apps.map((a): PdfCell[] => {
+        const st = appStatusLabel(a.status);
+        const msg = appStatusMessage(a.status);
+        const badStatus = st === 'failed' || st === 'unhealthy' || st === 'stopped';
+        return [a.name, a.version || '', a.target || '',
+          {text: a.versionState === 'differs' ? 'differs' : a.versionState === 'current' ? 'up to date' : '', bad: a.versionState === 'differs'},
+          {text: st + (msg ? ': ' + msg : ''), bad: badStatus}, a.generation === undefined ? '' : String(a.generation)];
+      })
+    } : {note: 'No apps installed.'})});
+
+  if (d.componentsProblems?.length) {
+    sections.push({title: `Component problems (${d.componentsProblems.length})`,
+      columns: [{title: 'Problem', width: 140}, {title: 'Detail', width: 390}],
+      rows: d.componentsProblems.map((p): PdfCell[] => [{text: c.problemTitle(p), bad: true}, {text: c.problemText(p), bad: true}])});
+  }
+
+  sections.push({title: `Components (${d.componentList?.length || 0})`,
+    ...(d.componentList?.length ? {
+      columns: [{title: 'Component', width: 170}, {title: 'Version', width: 70}, {title: 'Kind', width: 70}, {title: 'App', width: 80}, {title: 'Provides', width: 140}],
+      rows: d.componentList.map((k): PdfCell[] => [k.id, k.version || '', k.kind, k.app || '', k.provides.map(capabilityLabel).join(', ')])
+    } : {note: 'No components reported.'})});
+  return sections;
+}
+
+/** Flatten report sections to CSV rows `[section, item, property, value]`. */
+export function sectionsToRows(sections: PdfSection[]): string[][] {
+  const out: string[][] = [];
+  let current = '';
+  for (const s of sections) {
+    current = s.title ? s.title.replace(/\s*\(\d+\)$/, '') : current;
+    (s.kv || []).forEach(r => out.push([current, '', r.label, r.value]));
+    if (s.columns && s.rows) {
+      const cols = s.columns.map(x => x.title);
+      s.rows.forEach(r => {
+        const cells = r.map(x => typeof x === 'string' ? x : x.text);
+        cols.slice(1).forEach((name, i) => out.push([current, cells[0], name, cells[i + 1]]));
+      });
+    }
+  }
+  return out;
+}
