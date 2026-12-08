@@ -236,7 +236,7 @@
     &.has-error { background: rgba(209, 39, 48, .07); }
     .issue-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; line-height: 20px; }
     .issue-icon { flex: none; font-size: 20px; width: 20px; height: 20px; line-height: 20px; &.error { color: #d12730; } &.warning { color: #ef6c00; } }
-    .issue-cat { flex: none; min-width: 96px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: rgba(0, 0, 0, .6); } // same as .group-title
+    .issue-cat { flex: none; min-width: 96px; font-size: 14px; font-weight: 500; } // same as .tasks-head
     .issue-msg { flex: 1 1 0; min-width: 0; color: rgba(0, 0, 0, .87); }
     .issue-time { flex: none; font-size: 12px; color: rgba(0, 0, 0, .55); } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }

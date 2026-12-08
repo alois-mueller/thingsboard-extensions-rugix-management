@@ -511,7 +511,7 @@
           @for (i of issues; track $index) {
             <div class="issue-row" role="listitem">
               <mat-icon class="issue-icon" [class.error]="i.severity === 'error'" [class.warning]="i.severity === 'warning'" [attr.aria-label]="i.severity === 'error' ? 'Error' : 'Warning'">warning</mat-icon>
-              <span class="issue-cat">{{ i.category }}</span>
+              <span class="issue-cat">{{ i.severity === 'error' ? 'Error' : 'Warning' }}</span>
               <span class="issue-msg">{{ i.message }}</span>
               @if (i.ts) { <span class="issue-time">{{ ago(i.ts) }}</span> }
             </div>
