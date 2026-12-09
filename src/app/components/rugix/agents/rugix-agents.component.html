@@ -387,7 +387,7 @@
             </td>
             @if (col('connection')) {
             <td>
-              <span class="status" [class]="statusClass(d)" [matTooltip]="d.active ? (d.stateSince ? 'Online since ' + fmt(d.stateSince) : '') : (d.lastSeen ? 'Offline since ' + fmt(d.lastSeen) : '')" matTooltipPosition="above" matTooltipClass="rugix-tip"><span class="dot"></span><span class="st-text">{{ d.active ? 'Online' : 'Offline' }}</span></span>
+              <span class="status" [class]="statusClass(d)" [matTooltip]="d.active ? (d.stateSince ? 'Online since ' + fmt(d.stateSince) : '') : (d.lastSeen ? 'Offline since ' + fmt(d.lastSeen) : '')" matTooltipPosition="above" matTooltipClass="rugix-tip"><mat-icon class="conn-icon" aria-hidden="true">{{ d.active ? 'wifi' : 'wifi_off' }}</mat-icon><span class="st-text">{{ d.active ? 'Online' : 'Offline' }}</span></span>
               @if (!d.active && d.lastSeen) { <div class="sub">{{ ago(d.lastSeen) }}</div> }
             </td>
             }
