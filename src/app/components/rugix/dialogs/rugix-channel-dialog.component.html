@@ -1,0 +1,28 @@
+<form (ngSubmit)="add()">
+  <div class="rugix-plain-header">
+    <h2 mat-dialog-title class="rugix-plain-title">Add channel</h2>
+    <span class="flex-1"></span>
+    <button mat-icon-button type="button" (click)="cancel()" aria-label="Close"><mat-icon>close</mat-icon></button>
+  </div>
+  <div mat-dialog-content class="rugix-dialog-content">
+    <mat-form-field appearance="outline" class="rugix-field">
+      <mat-label>Name</mat-label>
+      <input matInput name="name" [(ngModel)]="name" autocomplete="off" spellcheck="false" placeholder="e.g. stable" required>
+      <mat-hint>Lower-case letters, digits, . _ -</mat-hint>
+    </mat-form-field>
+    @if (name.trim() && nameError) { <div class="rugix-error">{{ nameError }}</div> }
+    <mat-form-field appearance="outline" class="rugix-field">
+      <mat-label>Edge OS target version (optional)</mat-label>
+      <mat-select name="version" [(ngModel)]="version">
+        <mat-option value="">No target</mat-option>
+        @for (v of data.versions; track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+      </mat-select>
+      <mat-hint>Chosen from the firmware updates in the Updates view.</mat-hint>
+    </mat-form-field>
+  </div>
+  <div mat-dialog-actions class="rugix-dialog-actions">
+    <span class="flex-1"></span>
+    <button mat-button type="button" (click)="cancel()">Cancel</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="!!nameError">Add</button>
+  </div>
+</form>

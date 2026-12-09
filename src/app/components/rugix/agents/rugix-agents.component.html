@@ -69,6 +69,10 @@
       @if (canEditPackages) {
         <button mat-flat-button color="primary" type="button" (click)="openPackage()" [attr.aria-label]="'Add ' + (view === 'apps' ? 'app' : 'update')"><mat-icon>add</mat-icon><span class="lbl">Add {{ view === 'apps' ? 'app' : 'update' }}</span></button>
       }
+      <span class="view-toggle" role="group" aria-label="Layout">
+        <button mat-icon-button type="button" [class.active]="mode(view) === 'list'" [attr.aria-pressed]="mode(view) === 'list'" (click)="setMode(view, 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
+        <button mat-icon-button type="button" [class.active]="mode(view) === 'cards'" [attr.aria-pressed]="mode(view) === 'cards'" (click)="setMode(view, 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
+      </span>
       <button mat-icon-button type="button" (click)="loadPackages()" [disabled]="pkgLoading" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     </div>
     @if (pkgLoading) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
@@ -78,10 +82,11 @@
         They are ThingsBoard OTA packages that point to an external bundle URL.
         @if (!canEditPackages) { Packages are managed by tenant administrators. }
       </p>
+      @if (mode(view) === 'list') {
       <table class="rugix-table pkg-table">
         <thead><tr><th class="pk-title-col">Title</th><th class="pk-ver">Version</th>@if (view === 'updates') { <th class="pk-chan">Active channel</th> }<th class="pk-url">Bundle URL</th><th class="pk-added">Added</th><th class="w-chev"><span class="sr-only">Open details</span></th></tr></thead>
         <tbody>
-          @for (p of pkgList; track p.id.id) {
+          @for (p of pkgPage; track p.id.id) {
             <tr [class.selected]="p.id.id === selectedPkgId" tabindex="0" (click)="selectPkg(p)" (keydown.enter)="selectPkg(p)" (keydown.space)="$event.preventDefault(); selectPkg(p)">
               <td>
                 @if (pkgInfo(p); as info) {
@@ -104,7 +109,30 @@
           }
         </tbody>
       </table>
+      } @else {
+        <div class="card-grid">
+          @for (p of pkgPage; track p.id.id) {
+            <section class="data-card" [class.selected]="p.id.id === selectedPkgId" tabindex="0" (click)="selectPkg(p)" (keydown.enter)="selectPkg(p)" (keydown.space)="$event.preventDefault(); selectPkg(p)">
+              @if (pkgInfo(p); as info) {
+                <header class="dc-head">
+                  <div class="dc-title"><b>{{ p.title || p.version }}</b><span class="sub">Version {{ p.version }}</span></div>
+                  <span class="flex-1"></span>
+                  @if (info.meta.signed === true) { <mat-icon class="pk-ic ok" matTooltip="Signed bundle" aria-label="Signed bundle">verified_user</mat-icon> }
+                  @if (info.meta.signed === false) { <mat-icon class="pk-ic bad" matTooltip="Unsigned bundle" aria-label="Unsigned bundle">gpp_bad</mat-icon> }
+                  @if (info.meta.security) { <mat-icon class="pk-ic sec" matTooltip="Security update" aria-label="Security update">shield</mat-icon> }
+                </header>
+              }
+              @if (view === 'updates') { <div class="dc-row"><span class="dc-k">Active channel</span><span class="dc-v">{{ channelsOf(p) || '—' }}</span></div> }
+              <div class="dc-row"><span class="dc-k">Added</span><span class="dc-v">{{ p.createdTime ? fmt(p.createdTime) : '—' }}</span></div>
+              <div class="dc-row"><span class="dc-k">Bundle URL</span><span class="dc-v mono" [matTooltip]="p.url || ''">{{ p.url ? displayUrl(p.url) : 'uploaded file' }}</span></div>
+            </section>
+          } @empty {
+            <div class="empty-row">{{ pkgLoading ? 'Loading…' : (view === 'apps' ? 'No apps yet.' : 'No firmware updates yet.') }}</div>
+          }
+        </div>
+      }
     </div>
+    <mat-paginator showFirstLastButtons [length]="pkgList.length" [pageIndex]="pkgPageIndex" [pageSize]="pkgPageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPkgPage($event)"></mat-paginator>
   }
 
   @if (view === 'channels') {
@@ -113,9 +141,19 @@
       <span class="audit-hint fleet-hint">{{ chDraft.length }} {{ chDraft.length === 1 ? 'channel' : 'channels' }}</span>
       <span class="flex-1"></span>
       @if (canEditChannels) {
-        <button mat-button type="button" [disabled]="!chDirty || chSaving" (click)="resetDraft()">Discard</button>
-        <button mat-flat-button color="primary" type="button" [disabled]="!chDirty || !chValid || chSaving" (click)="saveChannels()"><mat-icon>save</mat-icon>Save</button>
+        @if (chEditing) {
+          <button mat-flat-button color="primary" type="button" (click)="openAddChannel()" aria-label="Add channel"><mat-icon>add</mat-icon><span class="lbl">Add channel</span></button>
+          <button mat-button type="button" [disabled]="chSaving" (click)="cancelChannelEdit()">Cancel</button>
+          <button mat-flat-button color="primary" type="button" [disabled]="!chDirty || !chValid || chSaving" (click)="saveChannels()"><mat-icon>save</mat-icon>Save</button>
+        } @else {
+          <button mat-flat-button color="primary" type="button" (click)="chEditing = true" aria-label="Edit channels"><mat-icon>edit</mat-icon><span class="lbl">Edit</span></button>
+        }
       }
+      <span class="view-toggle" role="group" aria-label="Layout">
+        <button mat-icon-button type="button" [class.active]="mode('channels') === 'list'" [attr.aria-pressed]="mode('channels') === 'list'" (click)="setMode('channels', 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
+        <button mat-icon-button type="button" [class.active]="mode('channels') === 'cards'" [attr.aria-pressed]="mode('channels') === 'cards'" (click)="setMode('channels', 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
+      </span>
+      <button mat-icon-button type="button" (click)="reloadChannels()" [disabled]="chEditing || chSaving" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     </div>
     <div class="rugix-table-wrap" tabindex="0">
       <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged as <i>update available</i> when their version differs from the channel target (older or newer).
@@ -125,14 +163,88 @@
           Channels are managed by tenant administrators.
         }
       </p>
+      @if (mode('channels') === 'cards') {
+      <div class="ch-cards">
+        @for (c of chDraft; track c.name) {
+          @let st = channelStats(c.name);
+          <section class="ch-card" role="presentation" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
+            <header class="ch-head">
+              <button type="button" class="link-btn ch-name" (click)="selectChannel(c.name)" [attr.aria-label]="'Details of channel ' + c.name" matTooltip="Show channel details"><mat-icon>alt_route</mat-icon><b>{{ c.name }}</b></button>
+              @if (chDefault === c.name) { <span class="ch-badge">Default</span> }
+              <span class="flex-1"></span>
+              @if (chDefault !== c.name && chEditing) {
+                <button mat-button type="button" class="ch-mk" (click)="chDefault = c.name; chDirty = true" [attr.aria-label]="'Make ' + c.name + ' the default channel'">Make default</button>
+              }
+              @if (chEditing) {
+                <button mat-icon-button type="button" [disabled]="channelUsedBy(c.name) > 0 || chDraft.length < 2" (click)="removeChannel(c.name)" [matTooltip]="channelUsedBy(c.name) > 0 ? 'In use by ' + channelUsedBy(c.name) + ' devices' : 'Remove channel'" [attr.aria-label]="'Remove channel ' + c.name"><mat-icon>delete</mat-icon></button>
+              }
+            </header>
+            <div class="ch-field">
+              <span class="ch-label">Edge OS target</span>
+              @if (chEditing) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
+                  <mat-select [(ngModel)]="c.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + c.name" placeholder="No target" [name]="'v-' + c.name">
+                    <mat-option value="">No target</mat-option>
+                    @for (v of versionOptions(c.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+              } @else {
+                <b>{{ c.version || '—' }}</b>
+              }
+            </div>
+            <div class="ch-stats" [attr.aria-label]="st.devices + ' devices, ' + st.current + ' up to date, ' + st.outdated + ' with update available'">
+              <div class="ch-bar" aria-hidden="true">
+                @if (st.devices) {
+                  <span class="ok" [style.flex-grow]="st.current"></span><span class="warn" [style.flex-grow]="st.outdated"></span><span class="rest" [style.flex-grow]="st.devices - st.current - st.outdated"></span>
+                }
+              </div>
+              <div class="ch-legend">
+                <span><b>{{ st.devices }}</b> {{ st.devices === 1 ? 'device' : 'devices' }}</span>
+                <span><i class="dot ok"></i><b>{{ st.current }}</b> up to date</span>
+                <span [class.fw-out]="st.outdated"><i class="dot warn"></i><b>{{ st.outdated }}</b> update available</span>
+              </div>
+            </div>
+            <div class="ch-apps">
+              <span class="ch-label"><mat-icon>apps</mat-icon>App targets</span>
+              @for (r of appRows(c.name); track r.app) {
+                <span class="ch-app">
+                  <b [matTooltip]="r.app" matTooltipShowDelay="400">{{ r.app }}</b>
+                  @if (chEditing) {
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
+                      <mat-select [(ngModel)]="r.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + r.app + ' in ' + c.name" placeholder="No target" [name]="'a-' + c.name + '-' + r.app">
+                        <mat-option value="">No target</mat-option>
+                        @for (v of appVersionOptions(r.app, r.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+                        @empty { <mat-option disabled>No versions known for this app</mat-option> }
+                      </mat-select>
+                    </mat-form-field>
+                    <button mat-icon-button type="button" (click)="removeAppTarget(r)" [attr.aria-label]="'Remove target of ' + r.app + ' in ' + c.name" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                  } @else {
+                    <span>{{ r.version || '—' }}</span>
+                  }
+                </span>
+              } @empty {
+                <span class="sub">No app targets – apps are not checked against this channel.</span>
+              }
+              @if (chEditing && appChoices(c.name).length) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select ch-app-add">
+                  <mat-select (selectionChange)="addAppTarget(c.name, $event.value); $event.source.value = null" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app target">
+                    @for (n of appChoices(c.name); track n) { <mat-option [value]="n">{{ n }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+              }
+            </div>
+          </section>
+        }
+      </div>
+      } @else {
       <table class="rugix-table channels-table">
         <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Update available</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           @for (c of chDraft; track c.name) {
-            <tr class="static-row ch-main-row">
-              <td><b>{{ c.name }}</b></td>
+            <tr class="static-row ch-main-row" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
+              <td><button type="button" class="link-btn ch-name" (click)="selectChannel(c.name)" [attr.aria-label]="'Details of channel ' + c.name" matTooltip="Show channel details"><b>{{ c.name }}</b></button></td>
               <td>
-                @if (canEditChannels) {
+                @if (chEditing) {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
                     <mat-select [(ngModel)]="c.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + c.name" placeholder="No target" [name]="'v-' + c.name">
                       <mat-option value="">No target</mat-option>
@@ -147,26 +259,27 @@
               <td>{{ channelStats(c.name).current }}</td>
               <td><span [class.fw-out]="channelStats(c.name).outdated">{{ channelStats(c.name).outdated }}</span></td>
               <td class="w-actions">
-                <button mat-icon-button type="button" [disabled]="!canEditChannels" (click)="chDefault = c.name; chDirty = true" [matTooltip]="chDefault === c.name ? 'Default channel' : 'Make default channel'" [attr.aria-label]="'Make ' + c.name + ' the default channel'"><mat-icon>{{ chDefault === c.name ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon></button>
+                <button mat-icon-button type="button" [disabled]="!chEditing" (click)="chDefault = c.name; chDirty = true" [matTooltip]="chDefault === c.name ? 'Default channel' : 'Make default channel'" [attr.aria-label]="'Make ' + c.name + ' the default channel'"><mat-icon>{{ chDefault === c.name ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon></button>
               </td>
               <td class="w-actions">
-                @if (canEditChannels) {
+                @if (chEditing) {
                   <button mat-icon-button type="button" [disabled]="channelUsedBy(c.name) > 0 || chDraft.length < 2" (click)="removeChannel(c.name)" [matTooltip]="channelUsedBy(c.name) > 0 ? 'In use by ' + channelUsedBy(c.name) + ' devices' : 'Remove channel'" [attr.aria-label]="'Remove channel ' + c.name"><mat-icon>delete</mat-icon></button>
                 }
               </td>
             </tr>
-            <tr class="static-row ch-apps-row">
+            <tr class="static-row ch-apps-row" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
               <td colspan="7">
                 <div class="ch-apps">
                   <span class="ch-apps-title"><mat-icon>apps</mat-icon>App targets</span>
                   @for (r of appRows(c.name); track r.app) {
                     <span class="ch-app">
                       <b>{{ r.app }}</b>
-                      @if (canEditChannels) {
+                      @if (chEditing) {
                         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
                           <mat-select [(ngModel)]="r.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + r.app + ' in ' + c.name" placeholder="No target" [name]="'a-' + c.name + '-' + r.app">
                             <mat-option value="">No target</mat-option>
                             @for (v of appVersionOptions(r.app, r.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+                            @empty { <mat-option disabled>No versions known for this app</mat-option> }
                           </mat-select>
                         </mat-form-field>
                         <button mat-icon-button type="button" (click)="removeAppTarget(r)" [attr.aria-label]="'Remove target of ' + r.app + ' in ' + c.name" matTooltip="Remove"><mat-icon>close</mat-icon></button>
@@ -177,7 +290,7 @@
                   } @empty {
                     <span class="sub">No app targets – apps are not checked against this channel.</span>
                   }
-                  @if (canEditChannels && appChoices(c.name).length) {
+                  @if (chEditing && appChoices(c.name).length) {
                     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select ch-app-add">
                       <mat-select (selectionChange)="addAppTarget(c.name, $event.value); $event.source.value = null" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app">
                         @for (n of appChoices(c.name); track n) { <mat-option [value]="n">{{ n }}</mat-option> }
@@ -190,12 +303,6 @@
           }
         </tbody>
       </table>
-      @if (canEditChannels) {
-        <div class="ch-add">
-          <input class="ch-input" [class.invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [attr.aria-invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [(ngModel)]="chNew" (keydown.enter)="addChannel()" placeholder="New channel name" aria-label="New channel name" spellcheck="false">
-          <button mat-stroked-button type="button" [disabled]="!!chNameError(chNew.trim().toLowerCase())" (click)="addChannel()"><mat-icon>add</mat-icon>Add channel</button>
-          @if (chNew.trim() && chNameError(chNew.trim().toLowerCase()); as err) { <span class="ch-err">{{ err }}</span> }
-        </div>
       }
     </div>
   }
@@ -216,6 +323,10 @@
       <button mat-icon-button type="button" class="search-toggle" (click)="toggleFleetSearch()" matTooltip="Search" aria-label="Search">
         <mat-icon>{{ searchOpen ? 'close' : 'search' }}</mat-icon>
       </button>
+      <span class="view-toggle" role="group" aria-label="Layout">
+        <button mat-icon-button type="button" [class.active]="mode('jobs') === 'list'" [attr.aria-pressed]="mode('jobs') === 'list'" (click)="setMode('jobs', 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
+        <button mat-icon-button type="button" [class.active]="mode('jobs') === 'cards'" [attr.aria-pressed]="mode('jobs') === 'cards'" (click)="setMode('jobs', 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
+      </span>
       <button mat-icon-button type="button" (click)="loadFleetJobs()" [disabled]="fleetLoading" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     </div>
 
@@ -231,6 +342,7 @@
     @if (fleetLoading) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
 
     <div class="rugix-table-wrap" tabindex="0">
+      @if (mode('jobs') === 'list') {
       <table class="rugix-table fleet-table">
         <thead><tr><th class="lc-time">Started</th><th class="fj-dev">Device</th><th class="fj-job">Job</th><th class="lc-status">Status</th><th class="lc-dur">Duration</th><th class="lc-id">Job ID</th></tr></thead>
         <tbody>
@@ -248,8 +360,26 @@
           }
         </tbody>
       </table>
+      } @else {
+        <div class="card-grid">
+          @for (f of fleetPage; track f.job.id) {
+            <section class="data-card" tabindex="0" (click)="openDeviceJobs(f)" (keydown.enter)="openDeviceJobs(f)" (keydown.space)="$event.preventDefault(); openDeviceJobs(f)">
+              <header class="dc-head">
+                <div class="dc-title"><b>{{ f.device.label || f.device.name }}</b><span class="sub">{{ fmt(f.job.start, true) }}</span></div>
+                <span class="flex-1"></span>
+                <span class="pill" [class.run]="f.job.status === 'running' || f.job.status === 'queued'" [class.ok]="f.job.status === 'succeeded'" [class.err]="f.job.status === 'failed'" [matTooltip]="f.job.failure">{{ f.job.status === 'succeeded' ? 'success' : f.job.status }}</span>
+              </header>
+              <div class="dc-row"><span class="dc-k">Job</span><span class="dc-v"><mat-icon class="job-icon">{{ jobIcon(f.job.kind) }}</mat-icon>{{ jt(f.job.title, f.job.kind) || 'Job' }}</span></div>
+              <div class="dc-row"><span class="dc-k">Duration</span><span class="dc-v">{{ jobDuration(f.job) || '—' }}</span></div>
+              <div class="dc-row"><span class="dc-k">Job ID</span><span class="dc-v mono" [matTooltip]="f.job.id">{{ f.job.id }}</span></div>
+            </section>
+          } @empty {
+            <div class="empty-row">{{ fleetLoading ? 'Loading jobs…' : 'No jobs match in this period.' }}</div>
+          }
+        </div>
+      }
     </div>
-    <mat-paginator showFirstLastButtons hidePageSize [length]="fleetFiltered.length" [pageIndex]="fleetPageIndex" [pageSize]="fleetPageSize" (page)="fleetPageIndex = $event.pageIndex"></mat-paginator>
+    <mat-paginator showFirstLastButtons [length]="fleetFiltered.length" [pageIndex]="fleetPageIndex" [pageSize]="fleetPageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onFleetPage($event)"></mat-paginator>
   }
 
   @if (view === 'devices') {
@@ -285,6 +415,7 @@
       <button mat-icon-button type="button" class="search-toggle" (click)="toggleSearch()" matTooltip="Search" aria-label="Search">
         <mat-icon>{{ searchOpen ? 'close' : 'search' }}</mat-icon>
       </button>
+      @if (mode('devices') === 'list') {
       <button mat-icon-button type="button" class="col-btn" [class.active]="columnsCustomized" matTooltip="Select columns" aria-label="Select columns" [matMenuTriggerFor]="columnsMenu"><mat-icon>view_column</mat-icon></button>
       <mat-menu #columnsMenu="matMenu" class="rugix-columns-menu">
         <div class="col-menu-title">Columns</div>
@@ -293,11 +424,16 @@
         }
         <button mat-menu-item type="button" [disabled]="!columnsCustomized" (click)="resetCols(); $event.stopPropagation()"><mat-icon>restart_alt</mat-icon>Reset</button>
       </mat-menu>
+      }
       <button mat-icon-button type="button" [disabled]="!filtered.length" matTooltip="Export compliance report" aria-label="Export compliance report" [matMenuTriggerFor]="exportMenu"><mat-icon>download</mat-icon></button>
       <mat-menu #exportMenu="matMenu">
         <button mat-menu-item (click)="exportCompliance('pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF report</button>
         <button mat-menu-item (click)="exportCompliance('csv')"><mat-icon>table_view</mat-icon>CSV (all columns)</button>
       </mat-menu>
+      <span class="view-toggle" role="group" aria-label="Layout">
+        <button mat-icon-button type="button" [class.active]="mode('devices') === 'list'" [attr.aria-pressed]="mode('devices') === 'list'" (click)="setMode('devices', 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
+        <button mat-icon-button type="button" [class.active]="mode('devices') === 'cards'" [attr.aria-pressed]="mode('devices') === 'cards'" (click)="setMode('devices', 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
+      </span>
       <button mat-icon-button type="button" (click)="refresh()" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     } @else {
       <span class="rugix-title">{{ checked.size }} selected</span>
@@ -332,6 +468,7 @@
   </div>
 
   <!-- ===== table ===== -->
+  @if (mode('devices') === 'list') {
   <div class="rugix-table-wrap" tabindex="0">
     <table class="rugix-table main-table" [class]="columnClasses">
       <thead>
@@ -469,10 +606,141 @@
       </tbody>
     </table>
   </div>
-  <mat-paginator showFirstLastButtons [length]="filtered.length" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPage($event)" hidePageSize="false"></mat-paginator>
+  } @else {
+  <div class="rugix-table-wrap" tabindex="0">
+    <div class="card-grid">
+      @for (d of page; track trackById($index, d)) {
+        <section class="data-card dev-card" [class.selected]="d.id === selectedId" tabindex="0" (click)="select(d)" (keydown.enter)="select(d)" (keydown.space)="$event.preventDefault(); select(d)">
+          <header class="dc-head">
+            <span (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" role="presentation"><mat-checkbox [checked]="checked.has(d.id)" (change)="toggle(d); releaseFocus()" [aria-label]="'Select ' + (d.label || d.name)"></mat-checkbox></span>
+            @if (isRevPi(d)) { <img class="device-icon" [src]="revpiIcon" alt="Revolution Pi"> }
+            <div class="dc-title">
+              <b>{{ d.label || d.name }}</b>
+              @if (d.hardware.serial) { <span class="sub">{{ revpiSerial(d.hardware.serial) }}</span> } @else if (d.label) { <span class="sub">{{ d.name }}</span> }
+            </div>
+            @if (tasksOf(d); as tk) { @if (tk.length) { <span class="task-count" [matTooltip]="tk.length + ' open ' + (tk.length === 1 ? 'task' : 'tasks') + ': ' + taskTitles(tk)" matTooltipPosition="above" matTooltipClass="rugix-tip" [attr.aria-label]="tk.length + ' open ' + (tk.length === 1 ? 'task' : 'tasks')">{{ tk.length }}</span> } }
+            @if (issueLevel(d); as lvl) { <mat-icon class="warn-icon issue-icon" [class.error]="lvl === 'error'" [class.warning]="lvl === 'warning'" matTooltipPosition="above" matTooltipClass="rugix-tip" [matTooltip]="issueTitle(d)" [attr.aria-label]="lvl === 'error' ? 'Error' : 'Warning'">warning</mat-icon> }
+          </header>
+          <div class="dc-row"><span class="dc-k">Connection</span><span class="dc-v"><span class="status" [class]="statusClass(d)" [matTooltip]="d.active ? (d.stateSince ? 'Online since ' + fmt(d.stateSince) : '') : (d.lastSeen ? 'Offline since ' + fmt(d.lastSeen) : '')" matTooltipPosition="above" matTooltipClass="rugix-tip"><mat-icon class="conn-icon" aria-hidden="true">{{ d.active ? 'wifi' : 'wifi_off' }}</mat-icon><span class="st-text">{{ d.active ? 'Online' : 'Offline' }}</span></span></span></div>
+          <div class="dc-row"><span class="dc-k">Health</span><span class="dc-v"><span class="status" [class]="d.health || 'unknown'" [matTooltip]="d.issues?.length ? issueTitle(d) : ''" matTooltipPosition="above" matTooltipClass="rugix-tip"><span class="dot"></span><span class="st-text">{{ d.health === 'healthy' ? 'Healthy' : d.health === 'warning' ? 'Warning' : d.health === 'error' ? 'Error' : d.health === 'offline' ? 'Offline' : '—' }}</span></span></span></div>
+          <div class="dc-row"><span class="dc-k">Edge OS</span><span class="dc-v">{{ d.hardware.osVersion || '—' }}</span></div>
+          <div class="dc-row"><span class="dc-k">Channel</span><span class="dc-v">{{ channelOf(d) }}@if (d.firmware === 'differs') { <span class="pill warn" [matTooltip]="'Targets ' + d.target">update available</span> }</span></div>
+          <div class="dc-row"><span class="dc-k">Active / default</span><span class="dc-v" [class.mismatch]="d.commitPending">{{ d.activeGroup || '—' }} / {{ d.defaultGroup || '—' }}</span></div>
+          <div class="dc-row"><span class="dc-k">Last job</span><span class="dc-v">@if (d.job && d.job.status !== 'unknown') {<span class="jobline" [class.run]="isJobActive(d)" [class.ok]="d.job.status === 'succeeded'" [class.err]="d.job.status === 'failed'">@if (isJobActive(d)) { <span class="spin"></span> } @else if (d.job.status === 'succeeded') { <mat-icon>check_circle</mat-icon> } @else if (d.job.status === 'failed') { <mat-icon>error</mat-icon> }<span class="jl-text">@if (isJobActive(d) && d.job.progress !== null) {{{ d.job.progress | number:'1.0-0' }} % · }{{ jt(d.job.title, d.job.kind) || d.job.status }}</span></span>} @else { — }</span></div>
+        </section>
+      } @empty {
+        <div class="empty-row">{{ devices.length ? 'No devices match the current search or filters.' : 'No Rugix devices found. Add a device alias with the Rugix device type to the widget datasource.' }}</div>
+      }
+    </div>
+  </div>
+  }
+  <mat-paginator showFirstLastButtons [length]="filtered.length" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPage($event)"></mat-paginator>
 
   }
 
+
+  <!-- ===== channel details ===== -->
+  @if (view === 'channels' && channelOpen; as cn) {
+    <div class="rugix-backdrop" tabindex="-1" (click)="closeChannel()" (keydown.escape)="closeChannel()"></div>
+    <div class="rugix-details pkg-details ch-details">
+      @let st = channelStats(cn);
+      @let target = settings.channels[cn];
+      @let pkg = channelPackage(cn);
+      <mat-toolbar color="primary" class="details-toolbar">
+        <div class="details-title">
+          <span>{{ cn }}</span>
+          <span class="details-sub">Release channel · {{ target || 'no target version' }}</span>
+        </div>
+        <span class="flex-1"></span>
+        @if (settings.defaultChannel === cn) { <span class="status-chip online"><span class="dot"></span><span class="st-text">Default</span></span> }
+        <button mat-icon-button type="button" (click)="closeChannel()" aria-label="Close details"><mat-icon>close</mat-icon></button>
+      </mat-toolbar>
+      <div class="details-buttons">
+        <button mat-flat-button color="primary" type="button" [disabled]="!st.outdated || !allowed('install')" (click)="upgradeChannel(cn)">
+          <mat-icon>download_for_offline</mat-icon>Upgrade {{ st.outdated }} {{ st.outdated === 1 ? 'device' : 'devices' }}
+        </button>
+        @if (pkg?.url) {
+          <button mat-flat-button color="primary" type="button" (click)="copy(pkg!.url!)"><mat-icon>{{ copied === pkg!.url ? 'check' : 'content_copy' }}</mat-icon>Copy URL</button>
+        }
+      </div>
+      <div class="group-box">
+        <div class="group-title">Channel</div>
+        <div class="tab-body grid tight">
+          <div class="kv"><span>Name</span><b>{{ cn }}</b></div>
+          <div class="kv"><span>Default channel</span><b>{{ settings.defaultChannel === cn ? 'Yes' : 'No' }}</b></div>
+          <div class="kv"><span>Edge OS target</span><b>{{ target || 'not configured' }}</b></div>
+          <div class="kv"><span>Attribute</span><b class="mono">{{ settings.keys.channel }} = {{ cn }}</b></div>
+          <div class="kv"><span>Stored in</span><b>{{ chSource === 'tenant' ? 'tenant attribute ' + settings.channelsAttribute : 'widget settings' }}</b></div>
+          <div class="kv"><span>Devices</span><b>{{ st.devices }}</b></div>
+          <div class="kv"><span>Up to date</span><b [class.good]="st.current > 0">{{ st.current }}</b></div>
+          <div class="kv"><span>Update available</span><b [class.warn]="st.outdated > 0">{{ st.outdated }}</b></div>
+          <div class="kv"><span>App targets</span><b>{{ channelAppTargets(cn).length }}</b></div>
+        </div>
+      </div>
+      <div class="group-box">
+        <div class="group-title">Edge OS update</div>
+        <div class="tab-body grid tight">
+          @if (pkg; as p) {
+            @let info = pkgInfo(p);
+            <div class="kv"><span>Title</span><b>{{ p.title || '—' }}</b></div>
+            <div class="kv"><span>Version</span><b>{{ p.version }}</b></div>
+            <div class="kv"><span>Tag</span><b>{{ p.tag || '—' }}</b></div>
+            <div class="kv"><span>Added</span><b>{{ p.createdTime ? fmt(p.createdTime) : '—' }}</b></div>
+            <div class="kv"><span>Size</span><b>{{ info.meta.size !== undefined ? formatBytes(info.meta.size) : '—' }}</b></div>
+            <div class="kv"><span>Signature</span><b [class.good]="info.meta.signed === true" [class.bad]="info.meta.signed === false">{{ info.meta.signed === true ? 'Signed' : (info.meta.signed === false ? 'Unsigned' : 'Unknown') }}</b></div>
+            <div class="kv"><span>Architectures</span><b>{{ info.meta.arch?.length ? info.meta.arch!.join(', ') : '—' }}</b></div>
+            <div class="kv"><span>Hardware</span><b>{{ info.meta.hardware?.length ? info.meta.hardware!.join(', ') : '—' }}</b></div>
+            <div class="kv"><span>Security update</span><b [class.warn]="info.meta.security">{{ info.meta.security ? 'Yes' : 'No' }}@if (info.meta.advisory) { · <a [href]="info.meta.advisory" target="_blank" rel="noopener noreferrer">Advisory</a> }</b></div>
+            <div class="kv"><span>Bundle hash</span><b class="mono" [matTooltip]="info.meta.hash || ''">{{ info.meta.hash || '—' }}</b></div>
+            <div class="kv"><span>Release notes</span><b>@if (info.meta.notes) { <a [href]="info.meta.notes" target="_blank" rel="noopener noreferrer">Open</a> } @else { — }</b></div>
+            <div class="kv"><span>Bundle URL</span><b class="mono">{{ p.url ? displayUrl(p.url) : '—' }}</b></div>
+            @if (info.text) { <div class="kv"><span>Description</span><b>{{ info.text }}</b></div> }
+          } @else {
+            <span class="sub">{{ target ? 'No firmware update with version ' + target + ' in the Updates view.' : 'No target version: devices of this channel are not checked.' }}</span>
+          }
+        </div>
+      </div>
+      <div class="group-box">
+        <div class="group-title">App targets</div>
+        <div class="tab-body">
+          @for (r of channelAppTargets(cn); track r.app) {
+            <div class="ch-det-row">
+              <b>{{ r.app }}</b>
+              <span class="mono">{{ r.version }}</span>
+              <span class="sub">{{ r.onTarget }} of {{ r.devices }} {{ r.devices === 1 ? 'device' : 'devices' }} on target</span>
+            </div>
+          } @empty {
+            <span class="sub">No app targets – apps are not checked against this channel.</span>
+          }
+        </div>
+      </div>
+      <div class="group-box">
+        <div class="group-title">Devices</div>
+        <div class="tab-body">
+          <div class="ch-det-filters" role="group" aria-label="Filter devices">
+            <span class="fchip" role="button" tabindex="0" [attr.aria-pressed]="chDevFilter === 'all'" [class.on]="chDevFilter === 'all'" (click)="chDevFilter = 'all'" (keydown.enter)="chDevFilter = 'all'" (keydown.space)="$event.preventDefault(); chDevFilter = 'all'">All · {{ st.devices }}</span>
+            <span class="fchip" role="button" tabindex="0" [attr.aria-pressed]="chDevFilter === 'current'" [class.on]="chDevFilter === 'current'" (click)="chDevFilter = 'current'" (keydown.enter)="chDevFilter = 'current'" (keydown.space)="$event.preventDefault(); chDevFilter = 'current'"><span class="dot ok"></span>Up to date · {{ st.current }}</span>
+            <span class="fchip" role="button" tabindex="0" [attr.aria-pressed]="chDevFilter === 'differs'" [class.on]="chDevFilter === 'differs'" (click)="chDevFilter = 'differs'" (keydown.enter)="chDevFilter = 'differs'" (keydown.space)="$event.preventDefault(); chDevFilter = 'differs'"><span class="dot warn"></span>Update available · {{ st.outdated }}</span>
+          </div>
+          <table class="rugix-table ch-det-table">
+            <thead><tr><th>Device</th><th>Connection</th><th>Edge OS</th><th>Firmware</th></tr></thead>
+            <tbody>
+              @for (d of channelDevices(cn, chDevFilter); track d.id) {
+                <tr tabindex="0" (click)="openChannelDevice(d)" (keydown.enter)="openChannelDevice(d)" (keydown.space)="$event.preventDefault(); openChannelDevice(d)">
+                  <td><div class="name-text">{{ d.label || d.name }}</div>@if (d.label) { <div class="sub">{{ d.name }}</div> }</td>
+                  <td><mat-icon class="conn-icon" [class.online]="d.active" [matTooltip]="d.active ? 'Online' : 'Offline'">{{ d.active ? 'wifi' : 'wifi_off' }}</mat-icon></td>
+                  <td class="nowrap">{{ d.hardware.osVersion || '—' }}</td>
+                  <td><span class="chip" [class.ok]="d.firmware === 'current'" [class.warn]="d.firmware === 'differs'">{{ d.firmware === 'current' ? 'Up to date' : (d.firmware === 'differs' ? 'Update available' : 'No target') }}</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="empty">No devices.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
 
   <!-- ===== package details ===== -->
   @if ((view === 'updates' || view === 'apps') && selectedPkg; as p) {

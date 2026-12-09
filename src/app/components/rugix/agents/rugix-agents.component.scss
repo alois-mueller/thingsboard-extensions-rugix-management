@@ -173,7 +173,6 @@
   tr[tabindex]:focus-visible { outline: 2px solid #305680; outline-offset: -2px; }
   .rugix-table-wrap:focus-visible { outline: 2px solid #305680; outline-offset: -2px; }
   .channels-intro { margin: 0; padding: 0 24px 12px; font-size: 13px; line-height: 20px; color: rgba(0, 0, 0, .65); max-width: 900px; code { font-size: 12px; background: rgba(0, 0, 0, .06); padding: 0 4px; border-radius: 3px; } }
-  .channels-table { .static-row { cursor: default; &:hover { background: transparent; } } .fw-out { color: #b45309; font-weight: 500; } }
   .ch-input {
     box-sizing: border-box; width: 160px; height: 32px; padding: 0 10px; font: inherit; font-size: 14px; color: rgba(0, 0, 0, .87);
     border: 1px solid rgba(0, 0, 0, .3); border-radius: 4px; background: #fff;
@@ -205,19 +204,72 @@
   .pk-secbox { display: flex; align-items: center; gap: 10px; margin: 12px 16px 0; padding: 10px 14px; border-radius: 6px; background: rgba(245, 158, 11, .14); color: #8a4b00; font-size: 14px; mat-icon { flex: none; } a { margin-left: 6px; color: inherit; font-weight: 500; } }
   .pk-desc { white-space: pre-wrap; font-size: 14px; line-height: 20px; }
   // the generic `.rugix-table td` rule (fixed row height, no padding, centered) comes later in the file, so this needs the extra class
-  .channels-table .ch-main-row td { border-bottom-color: transparent; }
-  .channels-table .ch-apps-row td { height: auto; padding: 0 12px 10px 12px; vertical-align: top; }
-  .ch-apps { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 520px;
-    font-size: 13px;
-    .ch-apps-title { display: flex; align-items: center; gap: 6px; padding: 0 12px 2px 0; font-size: 11px; font-weight: 600; letter-spacing: .04em;
-      text-transform: uppercase; color: rgba(0, 0, 0, .6);
-      mat-icon { font-size: 16px; width: 16px; height: 16px; line-height: 16px; } }
-    .ch-app { display: flex; align-items: center; gap: 12px; padding: 2px 8px 2px 0; min-height: 40px;
-      // the name column has the width of the channel name column above, so the version selects line up
-      b { flex: 0 0 112px; width: 112px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-      .ch-select { flex: 0 0 auto; width: 180px; } }
-    .sub { padding: 2px 0; color: rgba(0, 0, 0, .55); }
-    .ch-app-add { display: block; width: 180px; margin: 4px 0 0; } }
+  // ---- list / card toggle and generic cards
+  .view-toggle { display: inline-flex; flex: none; margin: 0 4px; .mat-mdc-icon-button { color: rgba(0, 0, 0, .54); &.active { color: var(--tb-primary-500, #305680); background: rgba(var(--tb-primary-rgb, 48, 86, 128), .12); } } }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; padding: 4px 24px 24px; .empty-row { grid-column: 1 / -1; padding: 48px 0; text-align: center; color: rgba(0, 0, 0, .54); } }
+  .data-card {
+    display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; min-width: 0; cursor: pointer;
+    border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px; background: #fff; transition: box-shadow .15s, border-color .15s;
+    &:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+    &.selected { border-color: var(--tb-primary-500, #305680); box-shadow: 0 0 0 1px var(--tb-primary-500, #305680); }
+    &:focus-visible { outline: 2px solid #305680; outline-offset: 2px; }
+    .dc-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid rgba(0, 0, 0, .08);
+      .device-icon { flex: none; width: 28px; height: 28px; }
+      .dc-title { display: flex; flex-direction: column; min-width: 0; b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 15px; } .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+      .pk-ic { flex: none; width: 20px; height: 20px; font-size: 20px; line-height: 20px; &.ok { color: #198038; } &.bad { color: #d32f2f; } &.sec { color: #b45309; } } }
+    .dc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; font-size: 13px;
+      .dc-k { flex: none; color: rgba(0, 0, 0, .6); }
+      .dc-v { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+        &.mono { font: 12px/18px 'Roboto Mono', monospace; display: block; } &.mismatch { color: #ef6c00; font-weight: 500; } .job-icon { width: 18px; height: 18px; font-size: 18px; } } }
+  }
+
+  // ---- channels as list (table)
+  .channels-table {
+    .static-row { cursor: pointer; &:hover { background: rgba(0, 0, 0, .04); } &.selected { background: rgba(var(--tb-primary-rgb, 48, 86, 128), .08); } }
+    .fw-out { color: #b45309; font-weight: 500; }
+    .ch-main-row td { border-bottom-color: transparent; }
+    .ch-apps-row td { height: auto; padding: 0 12px 12px 12px; vertical-align: top; }
+    .ch-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; font-size: 13px;
+      .ch-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(0, 0, 0, .6);
+        mat-icon { width: 16px; height: 16px; font-size: 16px; line-height: 16px; } }
+      .ch-app { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; b { font-weight: 500; } .ch-select { width: 150px; } }
+      .sub { color: rgba(0, 0, 0, .55); }
+      .ch-app-add { width: 150px; } }
+  }
+
+  // ---- channel cards
+  .ch-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; padding: 4px 24px 24px; }
+  .ch-card {
+    display: flex; flex-direction: column; gap: 16px; padding: 12px 16px 16px; min-width: 0;
+    border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px; background: #fff; cursor: pointer;
+    transition: box-shadow .15s, border-color .15s;
+    &:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+    &.selected { border-color: var(--tb-primary-500, #305680); box-shadow: 0 0 0 1px var(--tb-primary-500, #305680); }
+    .ch-head { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0 -8px 0 0;
+      .ch-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 16px;
+        mat-icon { flex: none; width: 20px; height: 20px; font-size: 20px; line-height: 20px; }
+        b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } }
+      .ch-badge { flex: none; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 500; background: rgba(25, 128, 56, .12); color: #198038; }
+      .ch-mk { flex: none; font-size: 13px; color: rgba(0, 0, 0, .6); } }
+    .ch-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(0, 0, 0, .6);
+      mat-icon { width: 16px; height: 16px; font-size: 16px; line-height: 16px; } }
+    .ch-field { display: flex; flex-direction: column; gap: 6px; .ch-select { width: 100%; } > b { font-size: 16px; font-weight: 500; line-height: 24px; } }
+    .ch-stats { display: flex; flex-direction: column; gap: 8px;
+      .ch-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, .08);
+        span { flex: 1 1 0; min-width: 0; flex-basis: 0; } .ok { background: #198038; } .warn { background: #ef6c00; } .rest { background: #bdbdbd; } }
+      .ch-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: rgba(0, 0, 0, .7);
+        b { color: rgba(0, 0, 0, .87); font-weight: 500; }
+        .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; &.ok { background: #198038; } &.warn { background: #ef6c00; } }
+        .fw-out b { color: #b45309; } } }
+    .ch-apps { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid rgba(0, 0, 0, .08); font-size: 13px;
+      .ch-label { margin-bottom: 4px; }
+      .ch-app { display: flex; align-items: center; gap: 8px; min-height: 44px;
+        b { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+        .ch-select { flex: 0 0 150px; width: 150px; }
+        > span:last-child:not(.sub) { flex: none; font: 13px/20px 'Roboto Mono', monospace; } }
+      .sub { padding: 2px 0 6px; color: rgba(0, 0, 0, .55); }
+      .ch-app-add { display: block; width: 100%; margin-top: 4px; } }
+  }
   .rugix-table.apps-table .w-actions { width: 104px; }
   .apps-table .app-update { color: #ef6c00; }
   .apps-table td.nowrap .pill { margin-left: 8px; }
@@ -240,6 +292,12 @@
     .issue-cat { flex: none; min-width: 96px; font-size: 14px; font-weight: 500; } // same as .tasks-head
     .issue-msg { flex: 1 1 0; min-width: 0; color: rgba(0, 0, 0, .87); }
     .issue-time { flex: none; font-size: 12px; color: rgba(0, 0, 0, .55); } }
+  .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--tb-primary-500, #305680); cursor: pointer; text-align: left; &:hover b { text-decoration: underline; } }
+  .ch-details {
+    .ch-det-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 6px 0; border-bottom: 1px solid rgba(0, 0, 0, .08); &:last-child { border-bottom: 0; } b { min-width: 120px; } }
+    .ch-det-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .ch-det-table { width: 100%; tr[tabindex] { cursor: pointer; &:hover { background: rgba(0, 0, 0, .04); } } .conn-icon.online { color: #198038; } .chip.warn { color: #ef6c00; } }
+  }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
   .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #546e7a; }
@@ -301,7 +359,6 @@
     td.w-actions { align-items: flex-end; overflow: visible; padding-left: 0; padding-right: 4px; }
     th.w-check, td.w-check { flex: 0 0 48px; min-width: 48px; }
     th.c-dev, td.c-dev { flex: 2.4 1 0; min-width: 160px; }
-    th.w-status { flex: 1.2 1 0; min-width: 104px; }
     th.c-job, td.c-job { flex: 1.5 1 0; min-width: 120px; }
     th.c-group, td.c-group { min-width: 124px; }
     th.c-flow, td.c-flow { min-width: 128px; }
@@ -885,10 +942,9 @@
 @container rugix (max-width: 560px) {
   :host .c-l3 { display: none; }
   :host .main-table .c-l3 { display: none; }
-  :host .main-table th, :host .main-table td { min-width: 70px; }
+  :host .main-table th, :host .main-table td { min-width: 72px; }
   :host .main-table th.w-check, :host .main-table td.w-check { flex-basis: 36px; min-width: 36px; }
-  :host .main-table th.c-dev, :host .main-table td.c-dev { min-width: 88px; }
-  :host .main-table th.w-status { min-width: 78px; }
+  :host .main-table th.c-dev, :host .main-table td.c-dev { min-width: 108px; }
   :host .main-table th.w-actions, :host .main-table td.w-actions { flex-basis: 52px; min-width: 52px; }
   :host .rugix-toolbar .mat-mdc-icon-button.mat-mdc-button-base { width: 36px; height: 36px; padding: 6px; }
   :host .rugix-toolbar .upg-outdated { min-width: 40px; padding: 0 8px; }
@@ -958,12 +1014,11 @@
   :host .channels-intro { padding: 0 16px 12px; }
   :host .pkg-table { min-width: 0; }
   :host .pkg-table .pk-added, :host .pkg-table .pk-chan, :host .pkg-table .pk-url { display: none; }
-  :host .ch-select { width: 130px; }
-  :host .channels-table th:nth-child(4), :host .channels-table td:nth-child(4) { display: none; }
-  :host .channels-table .ch-input { width: 104px; }
-  :host .ch-apps { max-width: none; margin-left: 0; }
-  :host .ch-apps .ch-app .ch-select { width: 130px; }
-  :host .ch-apps .ch-app b { flex-basis: 84px; width: 84px; }
+  :host .ch-cards, :host .card-grid { padding: 4px 16px 16px; grid-template-columns: 1fr; }
+  :host .channels-table th:nth-child(4), :host .channels-table td:nth-child(4), :host .channels-table th:nth-child(3), :host .channels-table td:nth-child(3) { display: none; }
+  :host .channels-table .ch-select { width: 120px; }
+  :host .channels-table .ch-apps .ch-app .ch-select { width: 120px; }
+  :host .channels-table th, :host .channels-table td { padding-left: 6px; padding-right: 6px; }
   // version hint below the version instead of next to it, so the apps table keeps its width
   :host .apps-table td.nowrap .pill { display: flex; width: fit-content; margin: 4px 0 0; }
   :host .issues-box .issue-row { flex-wrap: wrap; row-gap: 0; }

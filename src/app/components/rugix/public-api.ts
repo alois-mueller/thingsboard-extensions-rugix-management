@@ -4,6 +4,7 @@ export * from './models/rugix.models';
 export * from './models/rugix-parse';
 export * from './services/rugix-rpc.service';
 export * from './agents/rugix-agents.component';
+export * from './dialogs/rugix-channel-dialog.component';
 export * from './dialogs/rugix-confirm-dialog.component';
 export * from './dialogs/rugix-install-dialog.component';
 export * from './dialogs/rugix-job-dialog.component';
