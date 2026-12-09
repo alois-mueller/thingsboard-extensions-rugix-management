@@ -167,6 +167,7 @@
                           <mat-select [(ngModel)]="r.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + r.app + ' in ' + c.name" placeholder="No target" [name]="'a-' + c.name + '-' + r.app">
                             <mat-option value="">No target</mat-option>
                             @for (v of appVersionOptions(r.app, r.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+                            @empty { <mat-option disabled>No versions known for this app</mat-option> }
                           </mat-select>
                         </mat-form-field>
                         <button mat-icon-button type="button" (click)="removeAppTarget(r)" [attr.aria-label]="'Remove target of ' + r.app + ' in ' + c.name" matTooltip="Remove"><mat-icon>close</mat-icon></button>

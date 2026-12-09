@@ -1268,13 +1268,16 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.chDirty = true;
   }
 
-  /** Versions offered for an app: the software packages named like the app, otherwise all software versions. */
+  /** Versions offered for an app: only its own software packages (title or tag, ignoring case) and the versions running on devices. */
   appVersionOptions(app: string, current: string): string[] {
-    const sw = this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && p.version);
-    const own = sw.filter(p => p.title === app || p.tag === app);
-    const set = new Set((own.length ? own : sw).map(p => p.version));
-    const list = Array.from(set).sort((a, b) => compareVersions(b, a) || 0);
-    return current && !list.includes(current) ? [current, ...list] : list;
+    const key = app.toLowerCase();
+    const list: string[] = [];
+    const add = (v: string | undefined) => { if (v && !list.some(x => sameVersion(x, v))) { list.push(v); } };
+    this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && [p.title, p.tag].some(n => (n || '').toLowerCase() === key))
+      .forEach(p => add(p.version));
+    this.devices.forEach(d => d.apps.filter(a => a.name.toLowerCase() === key).forEach(a => add(a.version)));
+    list.sort((a, b) => compareVersions(b, a) ?? b.localeCompare(a));
+    return current && !list.some(x => sameVersion(x, current)) ? [current, ...list] : list;
   }
 
   chVersionInvalid(v: string): boolean {
