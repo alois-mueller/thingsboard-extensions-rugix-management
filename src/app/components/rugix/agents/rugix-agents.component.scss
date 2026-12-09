@@ -942,9 +942,9 @@
 @container rugix (max-width: 560px) {
   :host .c-l3 { display: none; }
   :host .main-table .c-l3 { display: none; }
-  :host .main-table th, :host .main-table td { min-width: 70px; }
+  :host .main-table th, :host .main-table td { min-width: 72px; }
   :host .main-table th.w-check, :host .main-table td.w-check { flex-basis: 36px; min-width: 36px; }
-  :host .main-table th.c-dev, :host .main-table td.c-dev { min-width: 88px; }
+  :host .main-table th.c-dev, :host .main-table td.c-dev { min-width: 108px; }
   :host .main-table th.w-actions, :host .main-table td.w-actions { flex-basis: 52px; min-width: 52px; }
   :host .rugix-toolbar .mat-mdc-icon-button.mat-mdc-button-base { width: 36px; height: 36px; padding: 6px; }
   :host .rugix-toolbar .upg-outdated { min-width: 40px; padding: 0 8px; }
@@ -1015,6 +1015,10 @@
   :host .pkg-table { min-width: 0; }
   :host .pkg-table .pk-added, :host .pkg-table .pk-chan, :host .pkg-table .pk-url { display: none; }
   :host .ch-cards, :host .card-grid { padding: 4px 16px 16px; grid-template-columns: 1fr; }
+  :host .channels-table th:nth-child(4), :host .channels-table td:nth-child(4), :host .channels-table th:nth-child(3), :host .channels-table td:nth-child(3) { display: none; }
+  :host .channels-table .ch-select { width: 120px; }
+  :host .channels-table .ch-apps .ch-app .ch-select { width: 120px; }
+  :host .channels-table th, :host .channels-table td { padding-left: 6px; padding-right: 6px; }
   // version hint below the version instead of next to it, so the apps table keeps its width
   :host .apps-table td.nowrap .pill { display: flex; width: fit-content; margin: 4px 0 0; }
   :host .issues-box .issue-row { flex-wrap: wrap; row-gap: 0; }

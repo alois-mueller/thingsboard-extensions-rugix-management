@@ -86,7 +86,7 @@
       <table class="rugix-table pkg-table">
         <thead><tr><th class="pk-title-col">Title</th><th class="pk-ver">Version</th>@if (view === 'updates') { <th class="pk-chan">Active channel</th> }<th class="pk-url">Bundle URL</th><th class="pk-added">Added</th><th class="w-chev"><span class="sr-only">Open details</span></th></tr></thead>
         <tbody>
-          @for (p of pkgList; track p.id.id) {
+          @for (p of pkgPage; track p.id.id) {
             <tr [class.selected]="p.id.id === selectedPkgId" tabindex="0" (click)="selectPkg(p)" (keydown.enter)="selectPkg(p)" (keydown.space)="$event.preventDefault(); selectPkg(p)">
               <td>
                 @if (pkgInfo(p); as info) {
@@ -111,7 +111,7 @@
       </table>
       } @else {
         <div class="card-grid">
-          @for (p of pkgList; track p.id.id) {
+          @for (p of pkgPage; track p.id.id) {
             <section class="data-card" [class.selected]="p.id.id === selectedPkgId" tabindex="0" (click)="selectPkg(p)" (keydown.enter)="selectPkg(p)" (keydown.space)="$event.preventDefault(); selectPkg(p)">
               @if (pkgInfo(p); as info) {
                 <header class="dc-head">
@@ -132,6 +132,7 @@
         </div>
       }
     </div>
+    <mat-paginator showFirstLastButtons [length]="pkgList.length" [pageIndex]="pkgPageIndex" [pageSize]="pkgPageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPkgPage($event)"></mat-paginator>
   }
 
   @if (view === 'channels') {
@@ -139,10 +140,6 @@
       <span class="rugix-title"><span class="t-pre">Rugix </span>Channels</span>
       <span class="audit-hint fleet-hint">{{ chDraft.length }} {{ chDraft.length === 1 ? 'channel' : 'channels' }}</span>
       <span class="flex-1"></span>
-      <span class="view-toggle" role="group" aria-label="Layout">
-        <button mat-icon-button type="button" [class.active]="mode('channels') === 'list'" [attr.aria-pressed]="mode('channels') === 'list'" (click)="setMode('channels', 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
-        <button mat-icon-button type="button" [class.active]="mode('channels') === 'cards'" [attr.aria-pressed]="mode('channels') === 'cards'" (click)="setMode('channels', 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
-      </span>
       @if (canEditChannels) {
         @if (chEditing) {
           <button mat-flat-button color="primary" type="button" (click)="openAddChannel()" aria-label="Add channel"><mat-icon>add</mat-icon><span class="lbl">Add channel</span></button>
@@ -152,6 +149,11 @@
           <button mat-flat-button color="primary" type="button" (click)="chEditing = true" aria-label="Edit channels"><mat-icon>edit</mat-icon><span class="lbl">Edit</span></button>
         }
       }
+      <span class="view-toggle" role="group" aria-label="Layout">
+        <button mat-icon-button type="button" [class.active]="mode('channels') === 'list'" [attr.aria-pressed]="mode('channels') === 'list'" (click)="setMode('channels', 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
+        <button mat-icon-button type="button" [class.active]="mode('channels') === 'cards'" [attr.aria-pressed]="mode('channels') === 'cards'" (click)="setMode('channels', 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
+      </span>
+      <button mat-icon-button type="button" (click)="reloadChannels()" [disabled]="chEditing || chSaving" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     </div>
     <div class="rugix-table-wrap" tabindex="0">
       <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged as <i>update available</i> when their version differs from the channel target (older or newer).
@@ -377,7 +379,7 @@
         </div>
       }
     </div>
-    <mat-paginator showFirstLastButtons hidePageSize [length]="fleetFiltered.length" [pageIndex]="fleetPageIndex" [pageSize]="fleetPageSize" (page)="fleetPageIndex = $event.pageIndex"></mat-paginator>
+    <mat-paginator showFirstLastButtons [length]="fleetFiltered.length" [pageIndex]="fleetPageIndex" [pageSize]="fleetPageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onFleetPage($event)"></mat-paginator>
   }
 
   @if (view === 'devices') {
@@ -413,10 +415,7 @@
       <button mat-icon-button type="button" class="search-toggle" (click)="toggleSearch()" matTooltip="Search" aria-label="Search">
         <mat-icon>{{ searchOpen ? 'close' : 'search' }}</mat-icon>
       </button>
-      <span class="view-toggle" role="group" aria-label="Layout">
-        <button mat-icon-button type="button" [class.active]="mode('devices') === 'list'" [attr.aria-pressed]="mode('devices') === 'list'" (click)="setMode('devices', 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
-        <button mat-icon-button type="button" [class.active]="mode('devices') === 'cards'" [attr.aria-pressed]="mode('devices') === 'cards'" (click)="setMode('devices', 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
-      </span>
+      @if (mode('devices') === 'list') {
       <button mat-icon-button type="button" class="col-btn" [class.active]="columnsCustomized" matTooltip="Select columns" aria-label="Select columns" [matMenuTriggerFor]="columnsMenu"><mat-icon>view_column</mat-icon></button>
       <mat-menu #columnsMenu="matMenu" class="rugix-columns-menu">
         <div class="col-menu-title">Columns</div>
@@ -425,11 +424,16 @@
         }
         <button mat-menu-item type="button" [disabled]="!columnsCustomized" (click)="resetCols(); $event.stopPropagation()"><mat-icon>restart_alt</mat-icon>Reset</button>
       </mat-menu>
+      }
       <button mat-icon-button type="button" [disabled]="!filtered.length" matTooltip="Export compliance report" aria-label="Export compliance report" [matMenuTriggerFor]="exportMenu"><mat-icon>download</mat-icon></button>
       <mat-menu #exportMenu="matMenu">
         <button mat-menu-item (click)="exportCompliance('pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF report</button>
         <button mat-menu-item (click)="exportCompliance('csv')"><mat-icon>table_view</mat-icon>CSV (all columns)</button>
       </mat-menu>
+      <span class="view-toggle" role="group" aria-label="Layout">
+        <button mat-icon-button type="button" [class.active]="mode('devices') === 'list'" [attr.aria-pressed]="mode('devices') === 'list'" (click)="setMode('devices', 'list')" matTooltip="List view" aria-label="List view"><mat-icon>view_list</mat-icon></button>
+        <button mat-icon-button type="button" [class.active]="mode('devices') === 'cards'" [attr.aria-pressed]="mode('devices') === 'cards'" (click)="setMode('devices', 'cards')" matTooltip="Card view" aria-label="Card view"><mat-icon>grid_view</mat-icon></button>
+      </span>
       <button mat-icon-button type="button" (click)="refresh()" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
     } @else {
       <span class="rugix-title">{{ checked.size }} selected</span>
@@ -630,7 +634,7 @@
     </div>
   </div>
   }
-  <mat-paginator showFirstLastButtons [length]="filtered.length" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPage($event)" hidePageSize="false"></mat-paginator>
+  <mat-paginator showFirstLastButtons [length]="filtered.length" [pageIndex]="pageIndex" [pageSize]="pageSize" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPage($event)"></mat-paginator>
 
   }
 
