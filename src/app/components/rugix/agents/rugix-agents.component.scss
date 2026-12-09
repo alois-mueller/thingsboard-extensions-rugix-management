@@ -326,7 +326,6 @@
     td.w-actions { align-items: flex-end; overflow: visible; padding-left: 0; padding-right: 4px; }
     th.w-check, td.w-check { flex: 0 0 48px; min-width: 48px; }
     th.c-dev, td.c-dev { flex: 2.4 1 0; min-width: 160px; }
-    th.w-status { flex: 1.2 1 0; min-width: 104px; }
     th.c-job, td.c-job { flex: 1.5 1 0; min-width: 120px; }
     th.c-group, td.c-group { min-width: 124px; }
     th.c-flow, td.c-flow { min-width: 128px; }
@@ -913,7 +912,6 @@
   :host .main-table th, :host .main-table td { min-width: 70px; }
   :host .main-table th.w-check, :host .main-table td.w-check { flex-basis: 36px; min-width: 36px; }
   :host .main-table th.c-dev, :host .main-table td.c-dev { min-width: 88px; }
-  :host .main-table th.w-status { min-width: 78px; }
   :host .main-table th.w-actions, :host .main-table td.w-actions { flex-basis: 52px; min-width: 52px; }
   :host .rugix-toolbar .mat-mdc-icon-button.mat-mdc-button-base { width: 36px; height: 36px; padding: 6px; }
   :host .rugix-toolbar .upg-outdated { min-width: 40px; padding: 0 8px; }
