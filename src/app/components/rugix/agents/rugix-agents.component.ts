@@ -495,6 +495,30 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return this.alertsExpanded ? this.alerts : this.alerts.slice(0, this.alertLimit);
   }
 
+  // ---- list or card layout per view (kept in the browser)
+  private static readonly MODES_KEY = 'rugix.viewModes';
+  viewModes: { [view: string]: 'cards' | 'list' } = RugixAgentsComponent.loadModes();
+
+  private static loadModes(): { [view: string]: 'cards' | 'list' } {
+    const modes: { [view: string]: 'cards' | 'list' } = {devices: 'list', jobs: 'list', updates: 'list', apps: 'list', channels: 'cards'};
+    try {
+      const v = JSON.parse(localStorage.getItem(RugixAgentsComponent.MODES_KEY) || 'null');
+      if (v && typeof v === 'object') {
+        Object.keys(modes).forEach(k => { if (v[k] === 'cards' || v[k] === 'list') { modes[k] = v[k]; } });
+      }
+    } catch { /* storage not available: defaults */ }
+    return modes;
+  }
+
+  mode(view: string): 'cards' | 'list' {
+    return this.viewModes[view] || 'list';
+  }
+
+  setMode(view: string, m: 'cards' | 'list'): void {
+    this.viewModes = {...this.viewModes, [view]: m};
+    try { localStorage.setItem(RugixAgentsComponent.MODES_KEY, JSON.stringify(this.viewModes)); } catch { /* not persisted */ }
+  }
+
   setView(v: 'overview' | 'devices' | 'jobs' | 'updates' | 'apps' | 'channels'): void {
     this.view = v;
     this.selectedPkgId = null;

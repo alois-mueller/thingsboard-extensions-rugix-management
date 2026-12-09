@@ -204,6 +204,39 @@
   .pk-secbox { display: flex; align-items: center; gap: 10px; margin: 12px 16px 0; padding: 10px 14px; border-radius: 6px; background: rgba(245, 158, 11, .14); color: #8a4b00; font-size: 14px; mat-icon { flex: none; } a { margin-left: 6px; color: inherit; font-weight: 500; } }
   .pk-desc { white-space: pre-wrap; font-size: 14px; line-height: 20px; }
   // the generic `.rugix-table td` rule (fixed row height, no padding, centered) comes later in the file, so this needs the extra class
+  // ---- list / card toggle and generic cards
+  .view-toggle { display: inline-flex; flex: none; margin: 0 4px; .mat-mdc-icon-button { color: rgba(0, 0, 0, .54); &.active { color: var(--tb-primary-500, #305680); background: rgba(var(--tb-primary-rgb, 48, 86, 128), .12); } } }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; padding: 4px 24px 24px; .empty-row { grid-column: 1 / -1; padding: 48px 0; text-align: center; color: rgba(0, 0, 0, .54); } }
+  .data-card {
+    display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 14px; min-width: 0; cursor: pointer;
+    border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px; background: #fff; transition: box-shadow .15s, border-color .15s;
+    &:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+    &.selected { border-color: var(--tb-primary-500, #305680); box-shadow: 0 0 0 1px var(--tb-primary-500, #305680); }
+    &:focus-visible { outline: 2px solid #305680; outline-offset: 2px; }
+    .dc-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid rgba(0, 0, 0, .08);
+      .device-icon { flex: none; width: 28px; height: 28px; }
+      .dc-title { display: flex; flex-direction: column; min-width: 0; b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 15px; } .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+      .pk-ic { flex: none; width: 20px; height: 20px; font-size: 20px; line-height: 20px; &.ok { color: #198038; } &.bad { color: #d32f2f; } &.sec { color: #b45309; } } }
+    .dc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; font-size: 13px;
+      .dc-k { flex: none; color: rgba(0, 0, 0, .6); }
+      .dc-v { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+        &.mono { font: 12px/18px 'Roboto Mono', monospace; display: block; } &.mismatch { color: #ef6c00; font-weight: 500; } .job-icon { width: 18px; height: 18px; font-size: 18px; } } }
+  }
+
+  // ---- channels as list (table)
+  .channels-table {
+    .static-row { cursor: pointer; &:hover { background: rgba(0, 0, 0, .04); } &.selected { background: rgba(var(--tb-primary-rgb, 48, 86, 128), .08); } }
+    .fw-out { color: #b45309; font-weight: 500; }
+    .ch-main-row td { border-bottom-color: transparent; }
+    .ch-apps-row td { height: auto; padding: 0 12px 12px 12px; vertical-align: top; }
+    .ch-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; font-size: 13px;
+      .ch-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(0, 0, 0, .6);
+        mat-icon { width: 16px; height: 16px; font-size: 16px; line-height: 16px; } }
+      .ch-app { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; b { font-weight: 500; } .ch-select { width: 150px; } }
+      .sub { color: rgba(0, 0, 0, .55); }
+      .ch-app-add { width: 150px; } }
+  }
+
   // ---- channel cards
   .ch-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; padding: 4px 24px 24px; }
   .ch-card {
@@ -981,7 +1014,7 @@
   :host .channels-intro { padding: 0 16px 12px; }
   :host .pkg-table { min-width: 0; }
   :host .pkg-table .pk-added, :host .pkg-table .pk-chan, :host .pkg-table .pk-url { display: none; }
-  :host .ch-cards { padding: 4px 16px 16px; grid-template-columns: 1fr; }
+  :host .ch-cards, :host .card-grid { padding: 4px 16px 16px; grid-template-columns: 1fr; }
   // version hint below the version instead of next to it, so the apps table keeps its width
   :host .apps-table td.nowrap .pill { display: flex; width: fit-content; margin: 4px 0 0; }
   :host .issues-box .issue-row { flex-wrap: wrap; row-gap: 0; }
