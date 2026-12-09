@@ -113,20 +113,12 @@
       <span class="audit-hint fleet-hint">{{ chDraft.length }} {{ chDraft.length === 1 ? 'channel' : 'channels' }}</span>
       <span class="flex-1"></span>
       @if (canEditChannels) {
-        <button mat-flat-button color="primary" type="button" (click)="toggleAddChannel()" aria-label="Add channel"><mat-icon>add</mat-icon><span class="lbl">Add channel</span></button>
+        <button mat-flat-button color="primary" type="button" (click)="openAddChannel()" aria-label="Add channel"><mat-icon>add</mat-icon><span class="lbl">Add channel</span></button>
         <button mat-button type="button" [disabled]="!chDirty || chSaving" (click)="resetDraft()">Discard</button>
         <button mat-flat-button color="primary" type="button" [disabled]="!chDirty || !chValid || chSaving" (click)="saveChannels()"><mat-icon>save</mat-icon>Save</button>
       }
     </div>
     <div class="rugix-table-wrap" tabindex="0">
-      @if (canEditChannels && addingChannel) {
-        <div class="ch-add">
-          <input class="ch-input" [class.invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [attr.aria-invalid]="chNew.trim() && !!chNameError(chNew.trim().toLowerCase())" [(ngModel)]="chNew" (keydown.enter)="addChannel()" (keydown.escape)="$event.stopPropagation(); addingChannel = false" placeholder="New channel name" aria-label="New channel name" spellcheck="false">
-          <button mat-flat-button color="primary" type="button" [disabled]="!!chNameError(chNew.trim().toLowerCase())" (click)="addChannel()"><mat-icon>add</mat-icon>Add</button>
-          <button mat-button type="button" (click)="addingChannel = false; chNew = ''">Cancel</button>
-          @if (chNew.trim() && chNameError(chNew.trim().toLowerCase()); as err) { <span class="ch-err">{{ err }}</span> }
-        </div>
-      }
       <p class="channels-intro">A release channel targets an Edge OS version, chosen from the firmware updates in the <b>Updates</b> view. Devices follow the channel in their attribute <code>{{ settings.keys.channel }}</code> (default: <b>{{ settings.defaultChannel }}</b>) and are flagged as <i>update available</i> when their version differs from the channel target (older or newer).
         @if (canEditChannels) {
           @if (chSource === 'tenant') { Stored as tenant attribute <code>{{ settings.channelsAttribute }}</code>. } @else { Not saved yet, showing the widget settings – save to store the channels as tenant attribute <code>{{ settings.channelsAttribute }}</code>. }
@@ -138,7 +130,7 @@
         <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Update available</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           @for (c of chDraft; track c.name) {
-            <tr class="static-row ch-main-row">
+            <tr class="static-row ch-main-row" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
               <td><button type="button" class="link-btn ch-name" (click)="selectChannel(c.name)" [attr.aria-label]="'Details of channel ' + c.name" matTooltip="Show channel details"><b>{{ c.name }}</b></button></td>
               <td>
                 @if (canEditChannels) {
@@ -164,7 +156,7 @@
                 }
               </td>
             </tr>
-            <tr class="static-row ch-apps-row">
+            <tr class="static-row ch-apps-row" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
               <td colspan="7">
                 <div class="ch-apps">
                   <span class="ch-apps-title"><mat-icon>apps</mat-icon>App targets</span>

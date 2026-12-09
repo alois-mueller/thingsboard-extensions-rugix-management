@@ -43,6 +43,7 @@ import {
   RugixInstallDialogResult
 } from '../dialogs/rugix-install-dialog.component';
 import { RugixJobDialogComponent, RugixJobDialogData } from '../dialogs/rugix-job-dialog.component';
+import { RugixChannelDialogComponent, RugixChannelDialogData, RugixChannelDialogResult } from '../dialogs/rugix-channel-dialog.component';
 import { RugixPackageDialogComponent, RugixPackageDialogData } from '../dialogs/rugix-package-dialog.component';
 
 interface FleetAlert {
@@ -1198,15 +1199,6 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   /** App target versions of the draft: one row per channel and app. */
   chApps: { channel: string; app: string; version: string }[] = [];
   chDefault = '';
-  chNew = '';
-  addingChannel = false;
-
-  toggleAddChannel(): void {
-    this.addingChannel = !this.addingChannel;
-    if (this.addingChannel) {
-      setTimeout(() => (this.host.nativeElement.querySelector('.ch-add .ch-input') as HTMLInputElement | null)?.focus());
-    }
-  }
   chDirty = false;
   chSaving = false;
   /** Where the effective channel configuration comes from. */
@@ -1272,7 +1264,6 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
     this.chDefault = this.settings.defaultChannel;
     this.chDirty = false;
-    this.chNew = '';
   }
 
   /** Devices following a channel, and how many of them are outdated. */
@@ -1281,16 +1272,25 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return {devices: list.length, outdated: list.filter(d => d.firmware === 'differs').length, current: list.filter(d => d.firmware === 'current').length};
   }
 
-  addChannel(): void {
-    const name = this.chNew.trim().toLowerCase();
-    if (this.chNameError(name)) {
-      return;
+  /** Popup to add a channel (name and optional target version). */
+  openAddChannel(): void {
+    this.dialog.open<RugixChannelDialogComponent, RugixChannelDialogData, RugixChannelDialogResult>(RugixChannelDialogComponent, {
+      data: {existing: this.chDraft.map(c => c.name), versions: this.firmwareVersions}, autoFocus: 'first-tabbable', restoreFocus: true, maxWidth: '95vw', width: '480px'
+    }).afterClosed().subscribe(r => {
+      if (r) {
+        this.chDraft = [...this.chDraft, {name: r.name, version: r.version}];
+        if (!this.chDefault) { this.chDefault = r.name; }
+        this.chDirty = true;
+        this.cd.markForCheck();
+      }
+    });
+  }
+
+  /** A click on a channel row (outside of its controls) opens the channel details. */
+  onChannelRow(e: Event, name: string): void {
+    if (!(e.target as HTMLElement).closest('button, mat-select, mat-form-field, input, a, .mat-mdc-select-panel')) {
+      this.selectChannel(name);
     }
-    this.chDraft = [...this.chDraft, {name, version: ''}];
-    if (!this.chDefault) { this.chDefault = name; }
-    this.chNew = '';
-    this.addingChannel = false;
-    this.chDirty = true;
   }
 
   removeChannel(name: string): void {

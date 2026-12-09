@@ -6,6 +6,7 @@ import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedModule } from '@shared/public-api';
 import { RugixAgentsComponent } from './agents/rugix-agents.component';
+import { RugixChannelDialogComponent } from './dialogs/rugix-channel-dialog.component';
 import { RugixConfirmDialogComponent } from './dialogs/rugix-confirm-dialog.component';
 import { RugixInstallDialogComponent } from './dialogs/rugix-install-dialog.component';
 import { RugixDonutComponent } from './charts/rugix-donut.component';
@@ -17,6 +18,7 @@ import { RugixJobDialogComponent } from './dialogs/rugix-job-dialog.component';
   declarations: [
     RugixAgentsComponent,
     RugixConfirmDialogComponent,
+    RugixChannelDialogComponent,
     RugixInstallDialogComponent,
     RugixJobDialogComponent,
     RugixPackageDialogComponent,
@@ -30,6 +32,7 @@ import { RugixJobDialogComponent } from './dialogs/rugix-job-dialog.component';
   exports: [
     RugixAgentsComponent,
     RugixConfirmDialogComponent,
+    RugixChannelDialogComponent,
     RugixInstallDialogComponent,
     RugixJobDialogComponent,
     RugixPackageDialogComponent,
