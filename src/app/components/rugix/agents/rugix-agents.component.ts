@@ -1247,12 +1247,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return this.chApps.filter(r => r.channel === channel);
   }
 
-  /** Apps that can still get a target in a channel: the ones running on devices that are not set there yet. */
+  /** Apps that can still get a target in a channel: the apps of the Apps list (software packages) not set there yet. */
   appChoices(channel: string): string[] {
-    const used = new Set(this.appRows(channel).map(r => r.app));
-    const names = new Set<string>();
-    this.devices.forEach(d => d.apps.forEach(a => names.add(a.name)));
-    return Array.from(names).filter(n => !used.has(n)).sort((a, b) => a.localeCompare(b));
+    const used = new Set(this.appRows(channel).map(r => r.app.toLowerCase()));
+    const names = new Set(this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && p.title).map(p => p.title));
+    return Array.from(names).filter(n => !used.has(n.toLowerCase())).sort((a, b) => a.localeCompare(b));
   }
 
   addAppTarget(channel: string, app: string): void {
@@ -1268,14 +1267,12 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.chDirty = true;
   }
 
-  /** Versions offered for an app: only its own software packages (title or tag, ignoring case) and the versions running on devices. */
+  /** Versions offered for an app: the versions of its software packages in the Apps list, nothing else. */
   appVersionOptions(app: string, current: string): string[] {
     const key = app.toLowerCase();
     const list: string[] = [];
-    const add = (v: string | undefined) => { if (v && !list.some(x => sameVersion(x, v))) { list.push(v); } };
-    this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && [p.title, p.tag].some(n => (n || '').toLowerCase() === key))
-      .forEach(p => add(p.version));
-    this.devices.forEach(d => d.apps.filter(a => a.name.toLowerCase() === key).forEach(a => add(a.version)));
+    this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && p.version && (p.title || '').toLowerCase() === key)
+      .forEach(p => { if (!list.some(x => sameVersion(x, p.version))) { list.push(p.version); } });
     list.sort((a, b) => compareVersions(b, a) ?? b.localeCompare(a));
     return current && !list.some(x => sameVersion(x, current)) ? [current, ...list] : list;
   }
