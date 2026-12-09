@@ -30,7 +30,7 @@ import { RugixDonutSegment } from '../charts/rugix-donut.component';
 import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, appTarget, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState, sameVersion } from '../models/rugix-parse';
 import { buildPdf, PdfCell } from '../models/rugix-pdf';
 import { deviceSections, jobSections, sectionsToRows } from '../models/rugix-report';
-import { REVPI_ICON, FLEET_LOGO } from '../models/rugix-icons';
+import { REVPI_ICON, ALOIS_MUELLER_LOGO } from '../models/rugix-icons';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 import {
   RugixConfirmDialogComponent,
@@ -906,7 +906,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   ];
 
   readonly revpiIcon = REVPI_ICON;
-  readonly fleetLogo = FLEET_LOGO;
+  readonly brandLogo = ALOIS_MUELLER_LOGO;
   readonly capabilityLabel = capabilityLabel;
   componentFilter = '';
   readonly formatBytes = formatBytes;
