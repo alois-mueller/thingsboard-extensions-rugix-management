@@ -157,7 +157,7 @@
     }
   ],
   "settings": {
-    "title": "Rugix Devices",
+    "title": "Devices",
     "channels": {
       "stable": "0.5.0",
       "testing": "0.5.2-rc1"

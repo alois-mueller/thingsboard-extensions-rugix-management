@@ -121,7 +121,7 @@ export interface RugixSseSettings {
 }
 
 export const DEFAULT_RUGIX_SETTINGS: RugixWidgetSettings = {
-  title: 'Rugix Devices',
+  title: 'Devices',
   enableSearch: true,
   defaultPageSize: 10,
   defaultView: 'overview',

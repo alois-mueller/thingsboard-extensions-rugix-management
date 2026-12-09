@@ -14,7 +14,7 @@ res=api('POST','/api/resource',{'title':'Rugix Extension','resourceType':'JS_MOD
 EXT=res['id']['id']; print('resource',EXT)
 W=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../')+'docs/rugix/widget/'
 cfg=json.load(open(W+'default-config.json'))
-wt=api('POST','/api/widgetType',{"name":"Rugix Management","descriptor":{
+wt=api('POST','/api/widgetType',{"name":"Alois Müller Fleet Management for Rugix","descriptor":{
  "type":"latest","sizeX":24,"sizeY":12,"resources":[{"url":{"entityType":"TB_RESOURCE","id":EXT},"isModule":True,"isExtension":True}],
  "templateHtml":open(W+'template.html').read(),"templateCss":"","controllerScript":open(W+'controller.js').read(),
  "settingsSchema":"{}","dataKeySettingsSchema":"{}","settingsDirective":"","defaultConfig":json.dumps(cfg)}})
