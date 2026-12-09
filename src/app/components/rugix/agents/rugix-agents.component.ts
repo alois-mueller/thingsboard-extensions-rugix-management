@@ -497,6 +497,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   setView(v: 'overview' | 'devices' | 'jobs' | 'updates' | 'apps' | 'channels'): void {
     this.view = v;
     this.selectedPkgId = null;
+    this.selectedChannel = null;
     RugixAgentsComponent.lastView.set(this.widgetKey, v);
     setTimeout(() => this.centerView(true));
     this.syncFleet();
@@ -898,7 +899,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.selectedPkgId && !this.dialog.openDialogs.length) {
+    if (this.selectedChannel && !this.dialog.openDialogs.length) {
+      this.closeChannel();
+      this.cd.markForCheck();
+    } else if (this.selectedPkgId && !this.dialog.openDialogs.length) {
       this.closePkg();
       this.cd.markForCheck();
     } else if (this.selectedId && !this.dialog.openDialogs.length) {
@@ -1064,6 +1068,57 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   closePkg(): void {
     this.selectedPkgId = null;
     setTimeout(() => this.syncDetailsLayout());
+  }
+
+  // ---- channel details (side panel like the package details)
+  selectedChannel: string | null = null;
+  chDevFilter: 'all' | 'current' | 'differs' = 'all';
+
+  selectChannel(name: string): void {
+    this.closeDetails();
+    this.selectedChannel = this.selectedChannel === name ? null : name;
+    this.chDevFilter = 'all';
+    setTimeout(() => this.syncDetailsLayout());
+  }
+
+  closeChannel(): void {
+    this.selectedChannel = null;
+    setTimeout(() => this.syncDetailsLayout());
+  }
+
+  /** The channel panel stays open only while the channel exists. */
+  get channelOpen(): string | null {
+    return this.selectedChannel !== null && this.chDraft.some(c => c.name === this.selectedChannel) ? this.selectedChannel : null;
+  }
+
+  /** Devices following a channel, optionally only the up-to-date or the outdated ones. */
+  channelDevices(name: string, filter: 'all' | 'current' | 'differs' = 'all'): RugixDevice[] {
+    return this.devices.filter(d => this.channelOf(d) === name && (filter === 'all' || d.firmware === filter));
+  }
+
+  /** The firmware package of the Updates view that matches the saved target version of a channel. */
+  channelPackage(name: string): OtaPackageInfo | undefined {
+    const v = this.settings.channels[name];
+    return v ? this.packagesAll.find(p => p.type === OtaUpdateType.FIRMWARE && sameVersion(p.version, v)) : undefined;
+  }
+
+  /** Saved app targets of a channel with the number of devices that run the target version. */
+  channelAppTargets(name: string): { app: string; version: string; devices: number; onTarget: number }[] {
+    const list = this.channelDevices(name);
+    return Object.entries(this.settings.appTargets?.[name] || {}).map(([app, version]) => {
+      const running = list.map(d => d.apps.find(a => a.name.toLowerCase() === app.toLowerCase())).filter((a): a is RugixApp => !!a);
+      return {app, version, devices: running.length, onTarget: running.filter(a => sameVersion(a.version, version)).length};
+    });
+  }
+
+  openChannelDevice(d: RugixDevice): void {
+    this.selectedChannel = null;
+    this.selectedId = null;
+    this.select(d);
+  }
+
+  upgradeChannel(name: string): void {
+    this.openInstall(this.channelDevices(name, 'differs'), 'system');
   }
 
   private metaCache = new Map<string, ReturnType<typeof splitDescription>>();
@@ -1955,7 +2010,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const panel = root.querySelector('.rugix-details') as HTMLElement;
     const backdrop = root.querySelector('.rugix-backdrop') as HTMLElement;
     const grid = root.closest('gridster') as HTMLElement;
-    if (!panel || !grid || !(this.selectedId || this.selectedPkgId)) {
+    if (!panel || !grid || !(this.selectedId || this.selectedPkgId || this.selectedChannel)) {
       this.restoreClip();
       return;
     }

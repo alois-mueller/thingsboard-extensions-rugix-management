@@ -130,7 +130,7 @@
         <tbody>
           @for (c of chDraft; track c.name) {
             <tr class="static-row ch-main-row">
-              <td><b>{{ c.name }}</b></td>
+              <td><button type="button" class="link-btn ch-name" (click)="selectChannel(c.name)" [attr.aria-label]="'Details of channel ' + c.name" matTooltip="Show channel details"><b>{{ c.name }}</b></button></td>
               <td>
                 @if (canEditChannels) {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
@@ -474,6 +474,109 @@
 
   }
 
+
+  <!-- ===== channel details ===== -->
+  @if (view === 'channels' && channelOpen; as cn) {
+    <div class="rugix-backdrop" tabindex="-1" (click)="closeChannel()" (keydown.escape)="closeChannel()"></div>
+    <div class="rugix-details pkg-details ch-details">
+      @let st = channelStats(cn);
+      @let target = settings.channels[cn];
+      @let pkg = channelPackage(cn);
+      <mat-toolbar color="primary" class="details-toolbar">
+        <div class="details-title">
+          <span>{{ cn }}</span>
+          <span class="details-sub">Release channel · {{ target || 'no target version' }}</span>
+        </div>
+        <span class="flex-1"></span>
+        @if (settings.defaultChannel === cn) { <span class="status-chip online"><span class="dot"></span><span class="st-text">Default</span></span> }
+        <button mat-icon-button type="button" (click)="closeChannel()" aria-label="Close details"><mat-icon>close</mat-icon></button>
+      </mat-toolbar>
+      <div class="details-buttons">
+        <button mat-flat-button color="primary" type="button" [disabled]="!st.outdated || !allowed('install')" (click)="upgradeChannel(cn)">
+          <mat-icon>download_for_offline</mat-icon>Upgrade {{ st.outdated }} {{ st.outdated === 1 ? 'device' : 'devices' }}
+        </button>
+        @if (pkg?.url) {
+          <button mat-flat-button color="primary" type="button" (click)="copy(pkg!.url!)"><mat-icon>{{ copied === pkg!.url ? 'check' : 'content_copy' }}</mat-icon>Copy URL</button>
+        }
+      </div>
+      <div class="group-box">
+        <div class="group-title">Channel</div>
+        <div class="tab-body grid tight">
+          <div class="kv"><span>Name</span><b>{{ cn }}</b></div>
+          <div class="kv"><span>Default channel</span><b>{{ settings.defaultChannel === cn ? 'Yes' : 'No' }}</b></div>
+          <div class="kv"><span>Edge OS target</span><b>{{ target || 'not configured' }}</b></div>
+          <div class="kv"><span>Attribute</span><b class="mono">{{ settings.keys.channel }} = {{ cn }}</b></div>
+          <div class="kv"><span>Stored in</span><b>{{ chSource === 'tenant' ? 'tenant attribute ' + settings.channelsAttribute : 'widget settings' }}</b></div>
+          <div class="kv"><span>Devices</span><b>{{ st.devices }}</b></div>
+          <div class="kv"><span>Up to date</span><b [class.good]="st.current > 0">{{ st.current }}</b></div>
+          <div class="kv"><span>Update available</span><b [class.warn]="st.outdated > 0">{{ st.outdated }}</b></div>
+          <div class="kv"><span>App targets</span><b>{{ channelAppTargets(cn).length }}</b></div>
+        </div>
+      </div>
+      <div class="group-box">
+        <div class="group-title">Edge OS update</div>
+        <div class="tab-body grid tight">
+          @if (pkg; as p) {
+            @let info = pkgInfo(p);
+            <div class="kv"><span>Title</span><b>{{ p.title || '—' }}</b></div>
+            <div class="kv"><span>Version</span><b>{{ p.version }}</b></div>
+            <div class="kv"><span>Tag</span><b>{{ p.tag || '—' }}</b></div>
+            <div class="kv"><span>Added</span><b>{{ p.createdTime ? fmt(p.createdTime) : '—' }}</b></div>
+            <div class="kv"><span>Size</span><b>{{ info.meta.size !== undefined ? formatBytes(info.meta.size) : '—' }}</b></div>
+            <div class="kv"><span>Signature</span><b [class.good]="info.meta.signed === true" [class.bad]="info.meta.signed === false">{{ info.meta.signed === true ? 'Signed' : (info.meta.signed === false ? 'Unsigned' : 'Unknown') }}</b></div>
+            <div class="kv"><span>Architectures</span><b>{{ info.meta.arch?.length ? info.meta.arch!.join(', ') : '—' }}</b></div>
+            <div class="kv"><span>Hardware</span><b>{{ info.meta.hardware?.length ? info.meta.hardware!.join(', ') : '—' }}</b></div>
+            <div class="kv"><span>Security update</span><b [class.warn]="info.meta.security">{{ info.meta.security ? 'Yes' : 'No' }}@if (info.meta.advisory) { · <a [href]="info.meta.advisory" target="_blank" rel="noopener noreferrer">Advisory</a> }</b></div>
+            <div class="kv"><span>Bundle hash</span><b class="mono" [matTooltip]="info.meta.hash || ''">{{ info.meta.hash || '—' }}</b></div>
+            <div class="kv"><span>Release notes</span><b>@if (info.meta.notes) { <a [href]="info.meta.notes" target="_blank" rel="noopener noreferrer">Open</a> } @else { — }</b></div>
+            <div class="kv"><span>Bundle URL</span><b class="mono">{{ p.url ? displayUrl(p.url) : '—' }}</b></div>
+            @if (info.text) { <div class="kv"><span>Description</span><b>{{ info.text }}</b></div> }
+          } @else {
+            <span class="sub">{{ target ? 'No firmware update with version ' + target + ' in the Updates view.' : 'No target version: devices of this channel are not checked.' }}</span>
+          }
+        </div>
+      </div>
+      <div class="group-box">
+        <div class="group-title">App targets</div>
+        <div class="tab-body">
+          @for (r of channelAppTargets(cn); track r.app) {
+            <div class="ch-det-row">
+              <b>{{ r.app }}</b>
+              <span class="mono">{{ r.version }}</span>
+              <span class="sub">{{ r.onTarget }} of {{ r.devices }} {{ r.devices === 1 ? 'device' : 'devices' }} on target</span>
+            </div>
+          } @empty {
+            <span class="sub">No app targets – apps are not checked against this channel.</span>
+          }
+        </div>
+      </div>
+      <div class="group-box">
+        <div class="group-title">Devices</div>
+        <div class="tab-body">
+          <div class="ch-det-filters" role="group" aria-label="Filter devices">
+            <span class="fchip" role="button" tabindex="0" [attr.aria-pressed]="chDevFilter === 'all'" [class.on]="chDevFilter === 'all'" (click)="chDevFilter = 'all'" (keydown.enter)="chDevFilter = 'all'" (keydown.space)="$event.preventDefault(); chDevFilter = 'all'">All · {{ st.devices }}</span>
+            <span class="fchip" role="button" tabindex="0" [attr.aria-pressed]="chDevFilter === 'current'" [class.on]="chDevFilter === 'current'" (click)="chDevFilter = 'current'" (keydown.enter)="chDevFilter = 'current'" (keydown.space)="$event.preventDefault(); chDevFilter = 'current'"><span class="dot ok"></span>Up to date · {{ st.current }}</span>
+            <span class="fchip" role="button" tabindex="0" [attr.aria-pressed]="chDevFilter === 'differs'" [class.on]="chDevFilter === 'differs'" (click)="chDevFilter = 'differs'" (keydown.enter)="chDevFilter = 'differs'" (keydown.space)="$event.preventDefault(); chDevFilter = 'differs'"><span class="dot warn"></span>Update available · {{ st.outdated }}</span>
+          </div>
+          <table class="rugix-table ch-det-table">
+            <thead><tr><th>Device</th><th>Connection</th><th>Edge OS</th><th>Firmware</th></tr></thead>
+            <tbody>
+              @for (d of channelDevices(cn, chDevFilter); track d.id) {
+                <tr tabindex="0" (click)="openChannelDevice(d)" (keydown.enter)="openChannelDevice(d)" (keydown.space)="$event.preventDefault(); openChannelDevice(d)">
+                  <td><div class="name-text">{{ d.label || d.name }}</div>@if (d.label) { <div class="sub">{{ d.name }}</div> }</td>
+                  <td><mat-icon class="conn-icon" [class.online]="d.active" [matTooltip]="d.active ? 'Online' : 'Offline'">{{ d.active ? 'wifi' : 'wifi_off' }}</mat-icon></td>
+                  <td class="nowrap">{{ d.hardware.osVersion || '—' }}</td>
+                  <td><span class="chip" [class.ok]="d.firmware === 'current'" [class.warn]="d.firmware === 'differs'">{{ d.firmware === 'current' ? 'Up to date' : (d.firmware === 'differs' ? 'Update available' : 'No target') }}</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="empty">No devices.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
 
   <!-- ===== package details ===== -->
   @if ((view === 'updates' || view === 'apps') && selectedPkg; as p) {
