@@ -7,39 +7,36 @@ Everything below is what is still open, roughly in priority order.
 - [ ] IoT Gateway: SSE job events (`jobEvent`) and real `install-progress` payloads, app install progress.
 - [ ] Gateway connector mappings (see README, "Gateway connector – recommended changes"): `GET /api/daemon` → `daemon.features`, `GET /api/info` → `admin.version`, `GET /api/apps` / RPC `appInfo`. Without them Daemon Capabilities, Admin version and app generations stay empty.
 - [ ] Customer users: only the `access` setting was tested, never a real customer login. Check that the tenant attribute `rugix.channels` is readable (otherwise the widget falls back to the widget settings) and that OTA packages are listed.
-- [ ] `machineStats.freeMemory` is assumed to be percent free.
 - [ ] Bundle download from Azure Blob: decide how the access token is added without exposing it (reverse proxy / Front Door, or gateway config – not in ThingsBoard, see "Security notes" in the README).
 - [ ] Accessibility: axe-core and keyboard checks pass (`local-test/e2e`), but a manual screen reader pass (NVDA / VoiceOver) and a check with browser zoom 200 % / forced colors are still open.
 - [ ] Real phone / tablet test: emulated devices (iPhone SE / 14, Pixel 7, iPad portrait and landscape in Chromium) pass, real devices and Safari / WebKit were not tested.
 
 ## 2. Next features
-- [ ] Package metadata in the catalog: bundle hash (prefill `bundle_hash`), size, release notes, hardware / architecture compatibility.
-- [x] App target versions: "version differs" indicator for apps (like firmware vs. channel), app channels (per channel and app, stored in `rugix.channels` → `apps`).
-- [ ] Bulk "Set channel" for selected devices.
 - [ ] Staged rollouts (first N % of devices, wait for success, then the rest; pause / abort).
 - [ ] Scheduled updates (maintenance window).
 - [ ] Automatic commit after a health check, otherwise roll back into the spare slot.
 - [ ] Real ThingsBoard alarms / notifications through a rule chain (failed job, offline too long) – alerts exist only inside the widget today.
 - [ ] Groups / tags, filter by customer, site or device profile.
-- [ ] CSV export of the device table and the job list.
+- [x] Compliance report (PDF / CSV) of the fleet and per-device report with job log.
+- [ ] CSV export of the job list.
 - [ ] Deep links and saved filters.
 - [ ] Cancel a running job (if Rugix Admin supports it).
 - [ ] Per-device configuration editor, remote access / commands.
 - [ ] Device onboarding / decommissioning.
 - [ ] Translations (UI is English only).
 
-- [ ] More package metadata in `rugix-meta` (see README): architecture / hardware compatibility with a warning in the install dialog, minimum running version, release date.
+- [ ] More package metadata in `rugix-meta` (see README): minimum running version, release date (hash, architecture and hardware are done).
 - [ ] Alarms through a rule chain for failed jobs (also see CRA/IEC 62443 gaps in `COMPLIANCE.md`).
 
 - [ ] Verify the rule chain *Rugix_refresh_after_job* against a real gateway (format of the RPC answers, reboot jobs).
-- [x] Show an app's `failed` / `stopped` / `unhealthy` status in the Overview alerts.
-- [ ] Evaluate auto-commit also from the refreshed boot info (done by the device rule chain, not by the widget).
 
 ## 3. Decisions left open
-- [ ] Block actions on a device while a job runs? Not built: a stuck "running" state would lock the device.
-- [ ] Treat "version differs" as an own status (current) or as a warning in the health filter?
 
 ## 4. Known limitations
+- The chosen device table columns are stored in the browser (`localStorage`), not per ThingsBoard user.
+- The warning triangle also counts *Auto-commit disabled* (red in the details): devices without auto-commit are all marked.
+- Auto-commit is evaluated by the rule chain (after a reconnect); no rule chain reacts to the refreshed boot info after a job yet.
+- The Apps *Refresh* result is kept for 90 s per browser tab; the app target comparison needs the app version from `/api/apps` or the components list.
 - Job log loads at most 5000 events per device, the Jobs view 2000 (a hint is shown).
 - Donut legends are narrow and truncate long labels ("Cu…", "Heal…").
 - Two admins saving the Channels view at the same time overwrite each other (last write wins).

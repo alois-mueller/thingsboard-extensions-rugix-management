@@ -9,7 +9,7 @@ import { OtaPackageInfo, OtaUpdateType, PageLink } from '@shared/public-api';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, mergeMap, tap } from 'rxjs/operators';
 import { RugixDevice, RugixInstallOptions, RugixWidgetSettings, RUGIX_REBOOT_MODES } from '../models/rugix.models';
-import { urlIssue } from '../models/rugix-parse';
+import { urlIssue, sameVersion, splitDescription, compatibilityIssues } from '../models/rugix-parse';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 
 export interface RugixInstallDialogData {
@@ -18,8 +18,8 @@ export interface RugixInstallDialogData {
   settings: RugixWidgetSettings;
   /** Channel target versions of the selected devices (firmware only): the matching package is preselected. */
   targets?: string[];
-  /** App update to a channel target (app mode): name of the app, so the package named like it is preselected. */
-  appName?: string;
+  /** App update to a channel target: the package of this app and version is preselected. */
+  preselect?: { app: string; version: string };
 }
 
 export interface RugixInstallDialogResult {
@@ -44,6 +44,8 @@ export class RugixInstallDialogComponent implements OnInit {
   packages: OtaPackageInfo[] = [];
   loadingPackages = true;
   selectedPackage: OtaPackageInfo | null = null;
+  /** An app update was requested, but no software package of that app and version exists. */
+  preselectMissing = false;
   customUrl = '';
   useCustomUrl = false;
 
@@ -126,21 +128,16 @@ export class RugixInstallDialogComponent implements OnInit {
 
   /** Firmware package matching the channel target. */
   get targetPackage(): OtaPackageInfo | undefined {
-    if (!this.targetVersion) {
-      return undefined;
-    }
-    const same = this.packages.filter(p => p.version === this.targetVersion);
-    const app = this.data.appName;
-    return (app && same.find(p => p.title === app || p.tag === app)) || same[0];
+    return this.targetVersion ? this.packages.find(p => sameVersion(p.version, this.targetVersion)) : undefined;
   }
 
   isTarget(p: OtaPackageInfo): boolean {
-    return !!this.targetVersion && p.version === this.targetVersion;
+    return sameVersion(p.version, this.targetVersion);
   }
 
   /** Firmware upgrade to a single channel target: the version is fixed and can only be changed under Advanced. */
   get fixedMode(): boolean {
-    return (this.isSystem || !!this.data.appName) && !!this.targetVersion && (this.loadingPackages || !!this.targetPackage);
+    return (this.isSystem || !!this.data.preselect?.app) && !!this.targetVersion && (this.loadingPackages || !!this.targetPackage);
   }
 
   /** Hint about the channel target below the package selection. */
@@ -149,14 +146,14 @@ export class RugixInstallDialogComponent implements OnInit {
     if (!t.length || this.loadingPackages) {
       return null;
     }
-    const noun = this.isSystem ? 'firmware package' : `package for ${this.data.appName || 'the app'}`;
+    const noun = this.isSystem ? 'firmware package' : `package for ${this.data.preselect?.app || 'the app'}`;
     if (t.length > 1) {
       return {text: `The selected devices follow different channel targets (${t.join(', ')}) – choose the package for all of them.`, warn: true};
     }
     if (!this.targetPackage) {
       return {text: `No ${noun} with the channel target ${t[0]} found – add it in the ${this.isSystem ? 'Updates' : 'Apps'} view or choose another one.`, warn: true};
     }
-    if (!this.useCustomUrl && this.selectedPackage && this.selectedPackage.version !== t[0]) {
+    if (!this.useCustomUrl && this.selectedPackage && !sameVersion(this.selectedPackage.version, t[0])) {
       return {text: `This is not the channel target (${t[0]}).`, warn: true};
     }
     return {text: `Matches the channel target ${t[0]}.`, warn: false};
@@ -165,6 +162,28 @@ export class RugixInstallDialogComponent implements OnInit {
   get targetsTooltip(): string {
     return this.data.devices.length > 3 ? this.data.devices.map(d => d.label || d.name).join('\n') : '';
   }
+
+  /** Devices the selected package may not fit (architecture / hardware named in its metadata differs). */
+  get compatNotes(): string[] {
+    if (this.useCustomUrl || !this.selectedPackage) {
+      return [];
+    }
+    const meta = splitDescription(this.selectedPackage.additionalInfo?.description).meta;
+    return this.data.devices.map(d => ({d, issues: compatibilityIssues(meta, d.hardware)}))
+      .filter(x => x.issues.length).map(x => `${x.d.label || x.d.name}: ${x.issues.join('; ')}`);
+  }
+
+  /** Bundle hash named in the selected package metadata (prefills the expected hash). */
+  onPackageChange(): void {
+    if (this.selectedPackage) { this.preselectMissing = false; }
+    const h = this.selectedPackage ? splitDescription(this.selectedPackage.additionalInfo?.description).meta.hash : undefined;
+    if (!this.bundleHash.trim() || this.hashFromPackage) {
+      this.bundleHash = h || '';
+      this.hashFromPackage = !!h;
+    }
+  }
+
+  hashFromPackage = false;
 
   get url(): string {
     return this.useCustomUrl ? this.customUrl.trim() : (this.selectedPackage?.url || '');
@@ -176,12 +195,12 @@ export class RugixInstallDialogComponent implements OnInit {
 
   /** Whether a from → to version line is shown: firmware upgrades and updates of one named app. */
   get showVersions(): boolean {
-    return this.isSystem || !!this.data.appName;
+    return this.isSystem || !!this.data.preselect?.app;
   }
 
   /** Versions the selected devices run now (distinct): Edge OS, or the version of the app being updated. */
   get currentVersions(): string[] {
-    const app = this.data.appName;
+    const app = this.data.preselect?.app;
     return Array.from(new Set(this.data.devices.map(d => (app ? d.apps.find(a => a.name === app)?.version : d.hardware.osVersion) || '—')));
   }
 
@@ -224,7 +243,12 @@ export class RugixInstallDialogComponent implements OnInit {
       {ignoreLoading: true}).subscribe({
       next: page => {
         this.packages = (page.data || []).filter(p => p.type === type && !!p.url);
-        this.selectedPackage = this.targetPackage || this.packages[0] || null;
+        const pre = this.data.preselect;
+        const wanted = pre ? this.packages.find(p => sameVersion(p.version, pre.version) && [p.title, p.tag].some(n => (n || '').toLowerCase() === pre.app.toLowerCase())) : undefined;
+        // an app update must not fall back to another package: none selected until the user chooses one
+        this.preselectMissing = !!pre && !wanted;
+        this.selectedPackage = pre ? wanted || null : this.targetPackage || this.packages[0] || null;
+        this.onPackageChange();
         this.useCustomUrl = !this.packages.length;
         this.loadingPackages = false;
       },

@@ -1,5 +1,6 @@
 // Look & feel follows ThingsBoard's entity tables (Edge management > Agents):
 // 64px toolbar, 56px header row, 52px body rows, hairline dividers, rounded status chips.
+
 :host {
   display: block;
   container-type: inline-size;
@@ -249,6 +250,8 @@
   .job-row { cursor: pointer; &.open td { border-bottom-color: transparent; } }
   .job-icon { width: 18px; height: 18px; font-size: 18px; vertical-align: middle; margin-right: 6px; color: var(--tb-primary-500, #305680); }
   .job-id-cell { white-space: nowrap; font: 11px/16px 'Roboto Mono', monospace; color: rgba(0, 0, 0, .6); .id-text { display: inline-block; max-width: 96px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; } .copy { width: 24px; height: 24px; padding: 2px; vertical-align: middle; mat-icon { width: 14px; height: 14px; font-size: 14px; } } }
+  // The detail row of an expanded app / job is a container, not a row of its own: no hover shade on it or on the nested table
+  .rugix-table tbody tr.job-detail:hover, .rugix-table .job-detail tbody tr:hover { background: transparent; }
   .job-detail > td { max-width: 0; padding: 0 12px 12px 12px; height: auto; background: rgba(0, 0, 0, .02); }
 
   .job-body { padding-top: 4px; display: flex; flex-direction: column; gap: 10px; .banner { margin: 0; } }
@@ -347,6 +350,7 @@
   .sub.job-active { color: #1565c0; font-weight: 500; }
   .chip.run { white-space: nowrap; }
   .chip.run { color: #1565c0; background: rgba(33, 150, 243, .12); }
+  .jb-lock { margin-top: 6px; font-size: 12px; color: rgba(0, 0, 0, .6); }
   .job-banner { margin: 12px 24px 0; padding: 10px 16px; border-radius: 4px; background: rgba(33, 150, 243, .1); color: #0d47a1; }
   .job-banner.ok { background: rgba(25, 128, 56, .1); color: #146c2e; }
   .job-banner.err { background: rgba(209, 39, 48, .09); color: #a01e26; }
@@ -732,7 +736,7 @@
   }
 
   // keep the 'commit pending' pill next to the group name instead of wrapping below it
-  td.c-l3 { white-space: nowrap; }
+  td.c-group { white-space: nowrap; }
 
   .stats-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .range { display: inline-flex; border: 1px solid rgba(0, 0, 0, .2); border-radius: 4px; overflow: hidden;
@@ -1006,5 +1010,5 @@
 ::ng-deep .rugix-tip.mat-mdc-tooltip .mdc-tooltip__surface {
   width: max-content;
   max-width: 420px;
-  white-space: normal;
+  white-space: pre-line;
 }

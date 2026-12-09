@@ -41,7 +41,7 @@ Screenshots of the real widget (ThingsBoard 4.4.1, local test instance with the 
 ## Resources tab (CPU / memory / storage)
 The *Resources* tab charts the `machineStats` telemetry of the **TB IoT Gateway device that owns the Rugix device**
 (found via the `Created` relation, same as for the job stream; key and relation type are widget settings).
-`freeMemory` is interpreted as *percent free* (used = 100 - freeMemory); `diskUsage`, `totalCpuUsage` and
+`freeMemory` is, despite its name, the memory *usage* in percent (used as is); `diskUsage`, `totalCpuUsage` and
 `gwProcessCpuUsage` as percent, `gwProcessMemoryFullInfo.rss` is shown in MiB. Ranges: 1 h, 6 h, 24 h, 7 d
 (auto refresh every 30 s). No data keys have to be added to the widget datasource for this tab.
 
@@ -57,7 +57,7 @@ Widget settings (JSON, all optional) allow renaming RPC methods and data keys, s
 
 ### Settings
 Widget settings (JSON, all optional): `title` (default "Rugix Devices"), `defaultView` (`overview` | `devices` | `jobs`), `defaultPageSize`,
-`access` (see below), RPC method names (`rpc.*`, incl. `appInfo`), data keys (`keys.*`), SSE options.
+`access` (see below), RPC method names (`rpc.*`, incl. `appInfo`, `getApps`), data keys (`keys.*`), SSE options.
 The Apps tab generations list needs the `appInfo` RPC (see connector table); install options are passed as query string
 (`root_cert`, `http_max_retries`, …) to the existing install RPCs.
 
@@ -71,9 +71,17 @@ Each device follows a release channel (e.g. `stable`, `testing`) that targets an
 
 Only users listed in `access.channels` (default `TENANT_ADMIN`) can save; everybody else sees the channels read-only. As long as nothing is stored, the widget settings `channels` / `defaultChannel` are used as initial values. A channel that devices still follow cannot be removed.
 
-**App targets:** each channel can also name a target version per app (`apps` in the attribute above, edited under *App targets* in the Channels view; the versions offered come from the software packages of the Apps view). Apps running on a device are compared with the target of the device's channel: the Apps tab shows *update available* / *up to date*, the device table shows an apps icon. Apps without a target are not checked. The Overview alerts also list apps that are `failed`, `unhealthy` or `stopped`.
+**App targets:** each channel row has an *App targets* block that can name the version an app should run (`"appTargets": {"stable": {"node-red": "1.2.0"}}` in the same tenant attribute). A device whose app runs a different version shows an update indicator in the *Apps* tab and an *Update to …* entry in the app menu (opens the install dialog with the matching package preselected). The app is added from a drop-down (apps running on devices), the version is chosen from the software packages. The comparison ignores a leading `v` and letter case, also for the app name. Any difference counts (a device running a newer version than the target is marked as well). If no software package with an external URL exists for the target version, the install dialog preselects nothing and says so, instead of offering another package. The Overview alerts also list apps that are `failed`, `unhealthy` or `stopped`.
 
 The channel of a device is its server-scope attribute `rugix.channel` (add it as data key; devices without it use the default channel). The details panel shows the channel and its target version and lets users with the *install* permission switch the channel (with confirmation). Devices whose update available from their channel target (older **or** newer: the channel decides what a device should run) get an orange update icon (download in a circle) next to the device name; the **Update available** filter chip and the *Firmware vs. channel* donut on the Overview page list them (select them and use *Upgrade Firmware* for a bulk update). *Update to channel target* in the toolbar of the Devices view, next to search (one entry per target version) opens the install dialog for them. When the selected devices share one channel target, the dialog shows that firmware version as a fixed value (*channel target*); a different package or a manual URL can only be chosen under *Advanced*. Without a matching package, or when the devices have different targets, the dialog shows the package dropdown and warns. *Release channel* and *Enable / Disable auto-commit* are buttons (indigo) next to the other actions in the top row of the device details; both open a confirmation dialog like *Reboot* (the channel dialog has a selection and shows `stable → testing`, auto-commit shows `OFF → ON`). Versions are only compared for equality (a leading `v` and the case are ignored); the install dialog shows the running Edge OS version and the version to install as `0.5.1-dev3 → 0.5.2` (like the boot slot display of the reboot dialogs) and the channel target below it.
+
+### Device table, selection and locking
+- **Columns:** the *Select columns* button in the toolbar switches the columns of the device table. Default: Connection (wifi icon, crossed out when offline), Health and Last job; Edge OS, active / default group, release channel, auto-commit, state and Rugix API are optional. The choice is kept in the browser (`localStorage`, per browser, not per account). Narrow widgets still hide columns by priority.
+- **Warning marker:** a triangle after the device name (red if any issue is an error, otherwise orange) lists the issues of the device; a badge shows the number of open tasks (commit, firmware upgrade, app update, app start). The *Open tasks* section in the details has a button per task. A device with an update available counts as *Warning* in the health filter and the Overview donut.
+- **Reports:** the download button of the fleet toolbar exports the compliance report (PDF or CSV: version, patch age, commit state, security flags, offline time per device); the details page exports a per-device report (PDF or CSV) with all device details, the job log with old → new version and initiator, the generating user and a copyright line. Good values are green, bad ones red.
+- **Set channel:** with devices selected, *Set channel* changes the release channel of all of them with one confirmation (a reason / ticket id and the typed count above the bulk threshold, like the install dialog).
+- **Job lock:** while a job runs on a device, upgrade / install, reboot, commit and factory reset are disabled for it (also in bulk). A job without any event for 30 minutes counts as stalled and no longer locks.
+- **Apps tab:** *Refresh* fetches the app list through the gateway RPC `getApps` right away (kept for 90 s, then the polled attribute takes over).
 
 ### Updates and Apps (OTA packages)
 The two views list and manage ThingsBoard OTA packages (*Firmware* → Updates, *Software* → Apps). A package needs a title, version, device profile and an **external bundle URL** (Rugix pulls the bundle itself, uploaded files cannot be installed). ThingsBoard treats title, version, tag and URL as immutable and only allows changing the description, so *Edit* replaces the package (removes and re-adds it, restoring the old one if adding fails) when one of those fields changes. Users in `access.packages` (default `TENANT_ADMIN`) can add / edit / remove, everybody else sees the lists read-only. Removing a firmware version that a channel still targets shows a warning.
@@ -91,7 +99,7 @@ package description (the only part that can be changed later). The description i
 
 ```
 Fixes CVE-2026-1234.
-rugix-meta: {"size":184549376,"signed":true,"security":true,"advisory":"https://…","notes":"https://…"}
+rugix-meta: {"size":184549376,"signed":true,"security":true,"advisory":"https://…","notes":"https://…","hash":"sha512-256:…","arch":["aarch64"],"hardware":["RevPi Connect"]}
 ```
 
 | Field | Meaning |
@@ -100,10 +108,12 @@ rugix-meta: {"size":184549376,"signed":true,"security":true,"advisory":"https://
 | `size` | Bundle size in bytes |
 | `security`, `advisory` | Security update flag with a link to the advisory |
 | `notes` | Link to the release notes |
+| `hash` | Bundle hash: prefilled as *Expected bundle hash* (advanced) when the package is chosen in the install dialog |
+| `arch`, `hardware` | Architectures (`aarch64`, `armv7`, …) and hardware names (parts of the model / product id, e.g. `RevPi Connect`) the bundle is meant for. The install dialog warns when a selected device differs (hint only, Rugix checks compatibility itself) |
 
 All fields are optional and are edited in the *Add / Edit update* dialog (section *Details*). Invalid values and non-http(s) links
 are ignored. This is information only, not integrity protection: whoever may edit a package may change it. The signature itself is
-checked by Rugix on the device. A bundle hash is deliberately not stored because the bundles are signed.
+checked by Rugix on the device. The hash only prefills the install field, it does not replace the signature check.
 
 ### Security notes
 

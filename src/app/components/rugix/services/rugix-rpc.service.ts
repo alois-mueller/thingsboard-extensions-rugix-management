@@ -10,6 +10,7 @@ import { catchError, map, mergeMap } from 'rxjs/operators';
 import { Device } from '@shared/models/device.models';
 import { EntityId } from '@shared/models/id/entity-id';
 import {
+  RugixApp,
   RugixAppAction,
   RugixAppInfo,
   RugixMachineStat,
@@ -19,7 +20,7 @@ import {
   RugixSystemAction,
   RugixWidgetSettings
 } from '../models/rugix.models';
-import { parseAppInfo, parseJobEvent, parseMachineStat, sanitizeAppTargets, uuidv4 } from '../models/rugix-parse';
+import { parseAppInfo, parseApps, parseJobEvent, parseMachineStat, sanitizeAppTargets, uuidv4 } from '../models/rugix-parse';
 
 interface AppTargets { [channel: string]: { [app: string]: string } }
 
@@ -87,6 +88,16 @@ export class RugixRpcService {
     }, {ignoreErrors: true} as any).pipe(map(response => parseAppInfo(response)));
   }
 
+  /** Current app list (`GET /api/apps` through the gateway RPC `getApps`). */
+  getApps(settings: RugixWidgetSettings, device: RugixDevice): Observable<RugixApp[]> {
+    if (!settings.rpc.getApps) {
+      return throwError(() => new Error('RPC method "getApps" is not configured in the widget settings.'));
+    }
+    return this.deviceService.sendTwoWayRpcCommand(device.id, {
+      method: settings.rpc.getApps, params: {}, timeout: settings.rpc.timeout
+    }, {ignoreErrors: true} as any).pipe(map((response: any) => parseApps(response && typeof response === 'object' && 'result' in response ? response.result : response)));
+  }
+
   appsGarbageCollect(settings: RugixWidgetSettings, device: RugixDevice, keep?: number): Observable<RugixJobHandle> {
     return this.callForJob(settings, device, settings.rpc.appsGc, {query: RugixRpcService.buildQuery({keep})});
   }
@@ -99,7 +110,11 @@ export class RugixRpcService {
    */
   startJobStream(settings: RugixWidgetSettings, device: RugixDevice, jobId: string): Observable<any> {
     return this.resolveGateway(settings, device.id).pipe(
-      mergeMap(gateway => this.profileName(gateway).pipe(
+      // The gateway registers the device with this type if the stream delivers its first data (the gateway keeps the type
+      // of the first registration): it has to be the profile of the Rugix device, not the one of the gateway.
+      mergeMap(gateway => this.deviceService.getDevice(device.id, {ignoreLoading: true, ignoreErrors: true}).pipe(
+        mergeMap(rugixDevice => this.profileName(rugixDevice)),
+        catchError(() => this.profileName(gateway)),
         mergeMap(gatewayType => this.deviceService.sendOneWayRpcCommand(gateway.id.id, {
           method: settings.sse.rpcMethod,
           params: {
@@ -243,7 +258,7 @@ export class RugixRpcService {
   }
 
   /** Channel configuration stored as tenant server attribute (`null` when not stored or not readable). */
-  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string; apps: AppTargets } | null> {
+  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string; appTargets: AppTargets } | null> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.getEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [settings.channelsAttribute], {ignoreLoading: true, ignoreErrors: true}).pipe(
       map(attrs => {
@@ -252,13 +267,13 @@ export class RugixRpcService {
           try { v = JSON.parse(v); } catch { v = null; }
         }
         return v && typeof v === 'object' && v.channels && typeof v.channels === 'object'
-          ? {channels: v.channels, defaultChannel: v.defaultChannel, apps: sanitizeAppTargets(v.apps)} : null;
+          ? {channels: v.channels, defaultChannel: v.defaultChannel, appTargets: sanitizeAppTargets(v.appTargets)} : null;
       }),
       catchError(() => of(null))
     );
   }
 
-  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string; apps?: AppTargets }): Observable<any> {
+  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string; appTargets?: AppTargets }): Observable<any> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.saveEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [{key: settings.channelsAttribute, value: config}]);
   }

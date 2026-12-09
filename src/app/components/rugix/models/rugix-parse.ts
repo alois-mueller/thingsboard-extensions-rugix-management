@@ -393,21 +393,21 @@ const num = (v: any): number | undefined => {
 };
 
 /**
- * Parse the gateway `machineStats` value. `freeMemory` is interpreted as the percentage of free memory
- * (as reported by the ThingsBoard IoT Gateway), so the used share is `100 - freeMemory`.
+ * Parse the gateway `machineStats` value. Despite its name `freeMemory` holds the memory usage in percent
+ * (confirmed for the ThingsBoard IoT Gateway), so it is taken over as is.
  */
 export function parseMachineStat(raw: any, ts: number): RugixMachineStat | undefined {
   const v = parseJson<any>(raw);
   if (!v || typeof v !== 'object') {
     return undefined;
   }
-  const free = num(v.freeMemory);
+  const used = num(v.freeMemory);
   const rss = num(v.gwProcessMemoryFullInfo?.rss);
   return {
     ts,
     cpu: num(v.totalCpuUsage),
     gwCpu: num(v.gwProcessCpuUsage),
-    memUsed: free === undefined ? undefined : Math.max(0, Math.min(100, 100 - free)),
+    memUsed: used === undefined ? undefined : Math.max(0, Math.min(100, used)),
     gwMemory: num(v.gwMemory),
     gwRssMiB: rss === undefined ? undefined : rss / 1048576,
     diskUsage: num(v.diskUsage),
@@ -567,6 +567,11 @@ function plainVersion(v: string): string {
   return v.trim().replace(/^v(?=\d)/i, '').toLowerCase();
 }
 
+/** Two version texts name the same version (a leading `v` and letter case are ignored: `v1.2.0` = `1.2.0`). */
+export function sameVersion(a: string | undefined | null, b: string | undefined | null): boolean {
+  return !!a && !!b && (compareVersions(a, b) === 0 || plainVersion(a) === plainVersion(b));
+}
+
 /**
  * Firmware state of a device relative to the version its release channel targets. Any difference counts as an update
  * (`differs`), whether the device runs an older or a newer version: the channel decides what a device should run.
@@ -575,7 +580,7 @@ export function firmwareState(current: string | undefined, target: string | unde
   if (!current || !target) {
     return 'unknown';
   }
-  return compareVersions(current, target) === 0 || plainVersion(current) === plainVersion(target) ? 'current' : 'differs';
+  return sameVersion(current, target) ? 'current' : 'differs';
 }
 
 /** Valid release channel name (also used by the Channels view). */
@@ -590,13 +595,16 @@ export function channelTarget(channels: { [name: string]: string } | undefined, 
   return typeof v === 'string' && v ? v : undefined;
 }
 
-/** App version a channel targets; own properties only (app names come from the device). */
-export function appTarget(appTargets: { [channel: string]: { [app: string]: string } } | undefined, channel: string | undefined, app: string | undefined): string | undefined {
-  const own = (o: any, k: any) => !!o && typeof o === 'object' && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-  if (!own(appTargets, channel) || !own(appTargets[channel], app)) {
+/** Target version of an app on a channel (own properties only), `undefined` when the channel names none. */
+export function appTarget(targets: { [channel: string]: { [app: string]: string } } | undefined, channel: string | undefined, app: string): string | undefined {
+  const own = Object.prototype.hasOwnProperty;
+  if (!targets || !channel || !own.call(targets, channel) || !targets[channel]) {
     return undefined;
   }
-  const v = appTargets[channel][app];
+  const apps = targets[channel];
+  // exact name first, then case-insensitive (the app name of a device and of a package may differ in case)
+  const name = own.call(apps, app) ? app : Object.keys(apps).find(k => k.toLowerCase() === (app || '').toLowerCase());
+  const v = name === undefined ? undefined : apps[name];
   return typeof v === 'string' && v ? v : undefined;
 }
 
@@ -638,6 +646,12 @@ export interface RugixPackageMeta {
   advisory?: string;
   /** Link to the release notes. */
   notes?: string;
+  /** Hash of the bundle (as printed by `rugix-bundle`, e.g. `sha512-256:ee39…`): prefilled as expected hash when installing. */
+  hash?: string;
+  /** CPU architectures the bundle is built for (`aarch64`, `armv7`, …). Empty = no restriction known. */
+  arch?: string[];
+  /** Hardware the bundle is meant for (parts of the model / product id, e.g. `RevPi Connect`). Empty = no restriction known. */
+  hardware?: string[];
 }
 
 const META_PREFIX = 'rugix-meta:';
@@ -657,6 +671,12 @@ export function splitDescription(description: string | undefined): { text: strin
       if (typeof raw.size === 'number' && isFinite(raw.size) && raw.size >= 0) { meta.size = raw.size; }
       if (typeof raw.signed === 'boolean') { meta.signed = raw.signed; }
       if (typeof raw.security === 'boolean') { meta.security = raw.security; }
+      if (typeof raw.hash === 'string' && /^[A-Za-z0-9:+/=_.-]{8,200}$/.test(raw.hash.trim())) { meta.hash = raw.hash.trim(); }
+      const list = (v: any, re: RegExp) => (Array.isArray(v) ? v : []).filter((x: any) => typeof x === 'string' && re.test(x.trim())).map((x: string) => x.trim());
+      const arch = list(raw.arch, /^[A-Za-z0-9_-]{2,20}$/).map((x: string) => x.toLowerCase());
+      if (arch.length) { meta.arch = arch; }
+      const hw = list(raw.hardware, /^.{1,40}$/);
+      if (hw.length) { meta.hardware = hw; }
       for (const k of ['advisory', 'notes'] as const) {
         if (typeof raw[k] === 'string' && raw[k] && /^https?:\/\//i.test(raw[k]) && !urlIssue(raw[k]).error) { meta[k] = raw[k]; }
       }
@@ -673,6 +693,9 @@ export function joinDescription(text: string, meta: RugixPackageMeta): string {
   if (meta.security) { clean.security = true; }
   if (meta.security && meta.advisory?.trim()) { clean.advisory = meta.advisory.trim(); }
   if (meta.notes?.trim()) { clean.notes = meta.notes.trim(); }
+  if (meta.hash?.trim()) { clean.hash = meta.hash.trim(); }
+  if (meta.arch?.length) { clean.arch = meta.arch; }
+  if (meta.hardware?.length) { clean.hardware = meta.hardware; }
   const t = (text || '').split('\n').filter(l => !l.trim().startsWith(META_PREFIX)).join('\n').trim();
   return Object.keys(clean).length ? `${t}${t ? '\n' : ''}${META_PREFIX} ${JSON.stringify(clean)}` : t;
 }
@@ -727,4 +750,30 @@ export function hashParts(key: string, value: any): { algo: string; digest: stri
 /** Reboot jobs: the device restarts right away, so their events often arrive late. */
 export function isRebootJob(st: { title?: string; kind?: string } | undefined): boolean {
   return /reboot/i.test(`${st?.title || ''} ${st?.kind || ''}`);
+}
+
+/** Comma / space separated list to unique entries. */
+export function splitList(text: string | undefined): string[] {
+  return Array.from(new Set((text || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean)));
+}
+
+const ARCH_ALIAS: { [k: string]: string } = {arm64: 'aarch64', armv8: 'aarch64', amd64: 'x86_64', x64: 'x86_64', armhf: 'armv7', arm: 'armv7'};
+
+/**
+ * Why a bundle may not fit a device: architecture or hardware differs from what the package metadata names.
+ * Returns the problems (empty = fits or nothing known); this is a hint, Rugix checks compatibility itself.
+ */
+export function compatibilityIssues(meta: RugixPackageMeta, hw: { arch?: string; model?: string; productId?: string; cpuModule?: string }): string[] {
+  const out: string[] = [];
+  const norm = (a: string) => ARCH_ALIAS[a.toLowerCase()] || a.toLowerCase();
+  if (meta.arch?.length && hw.arch && !meta.arch.map(norm).includes(norm(hw.arch))) {
+    out.push(`built for ${meta.arch.join('/')}, device is ${hw.arch}`);
+  }
+  if (meta.hardware?.length) {
+    const hay = [hw.model, hw.productId, hw.cpuModule].filter(Boolean).join(' ').toLowerCase();
+    if (hay && !meta.hardware.some(h => hay.includes(h.toLowerCase()))) {
+      out.push(`meant for ${meta.hardware.join(', ')}, device is ${[hw.model, hw.productId].filter(Boolean).join(' ')}`);
+    }
+  }
+  return out;
 }

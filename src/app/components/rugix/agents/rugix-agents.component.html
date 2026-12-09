@@ -308,6 +308,9 @@
       <button mat-flat-button color="primary" type="button" [disabled]="!checkedOnline.length || !allowed('install')" [matTooltip]="checkedOnline.length < checked.size ? 'Only online devices are updated' : ''" aria-label="Install App" (click)="openInstall(checkedOnline, 'app')">
         <mat-icon>apps</mat-icon><span class="lbl">Install App</span>
       </button>
+      <button mat-stroked-button type="button" [disabled]="!allowed('install') || !channelNames.length" (click)="openBulkChannelDialog()" aria-label="Set release channel of the selected devices">
+        <mat-icon>alt_route</mat-icon><span class="lbl">Set channel</span>
+      </button>
       <button mat-icon-button type="button" (click)="clearSelection()" matTooltip="Clear selection" aria-label="Clear selection"><mat-icon>close</mat-icon></button>
     }
   </div>
@@ -330,7 +333,7 @@
 
   <!-- ===== table ===== -->
   <div class="rugix-table-wrap" tabindex="0">
-    <table class="rugix-table main-table">
+    <table class="rugix-table main-table" [class]="columnClasses">
       <thead>
         <tr>
           <th class="w-check"><mat-checkbox [checked]="allChecked" (change)="toggleAll(); releaseFocus()" aria-label="Select all devices on this page"></mat-checkbox></th>
@@ -349,6 +352,9 @@
           }
           @if (col('channel')) {
           <th class="sortable c-l2 c-flow" [class.sorted]="sortKey === 'channel'" tabindex="0" role="button" (click)="sortBy('channel')" (keydown.enter)="sortBy('channel')">Release channel<mat-icon class="sort-icon">{{ sortKey === 'channel' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('autocommit')) {
+          <th class="sortable c-l2 c-state" [class.sorted]="sortKey === 'autocommit'" tabindex="0" role="button" (click)="sortBy('autocommit')" (keydown.enter)="sortBy('autocommit')">Auto-commit<mat-icon class="sort-icon">{{ sortKey === 'autocommit' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
           }
           @if (col('state')) {
           <th class="sortable c-l2 c-state" [class.sorted]="sortKey === 'state'" tabindex="0" role="button" (click)="sortBy('state')" (keydown.enter)="sortBy('state')">State<mat-icon class="sort-icon">{{ sortKey === 'state' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
@@ -406,6 +412,11 @@
             }
             @if (col('channel')) {
             <td class="c-l2 c-flow"><span [matTooltip]="d.target ? 'Targets ' + d.target : 'No target version for this channel'" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ channelOf(d) || '—' }}</span></td>
+            }
+            @if (col('autocommit')) {
+            <td class="c-l2">
+              <span class="chip" [class.ok]="d.autoCommit" [matTooltip]="d.autoCommit ? 'Auto-commit enabled' : 'Auto-commit disabled: a new system has to be committed by hand'" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.autoCommit ? 'enabled' : 'disabled' }}</span>
+            </td>
             }
             @if (col('state')) {
             <td class="c-l2">
@@ -501,6 +512,9 @@
             @if (view === 'updates') { <div class="kv"><span>Active channel</span><b>{{ channelsOf(p) || '—' }}</b></div> }
             <div class="kv"><span>Size</span><b>{{ info.meta.size !== undefined ? formatBytes(info.meta.size) : '—' }}</b></div>
             <div class="kv"><span>Signature</span><b [class.good]="info.meta.signed === true" [class.bad]="info.meta.signed === false">{{ info.meta.signed === true ? 'Signed' : (info.meta.signed === false ? 'Unsigned' : 'Unknown') }}</b></div>
+            <div class="kv"><span>Architectures</span><b>{{ info.meta.arch?.length ? info.meta.arch!.join(', ') : '—' }}</b></div>
+            <div class="kv"><span>Hardware</span><b>{{ info.meta.hardware?.length ? info.meta.hardware!.join(', ') : '—' }}</b></div>
+            <div class="kv"><span>Bundle hash</span><b class="mono" [matTooltip]="info.meta.hash || ''">{{ info.meta.hash || '—' }}</b></div>
             <div class="kv"><span>Release notes</span><b>@if (info.meta.notes) { <a [href]="info.meta.notes" target="_blank" rel="noopener noreferrer">Open</a> } @else { — }</b></div>
           </div>
         </div>
@@ -595,6 +609,11 @@
         }
         @if (d.job?.status === 'failed' && d.job.failure) {
           <div class="jb-fail">{{ d.job.failure }}</div>
+        }
+        @if (jobLocked(d)) {
+          <div class="jb-lock">Actions on this device are locked while the job runs.</div>
+        } @else if (isJobActive(d)) {
+          <div class="jb-lock">No event for over 30 minutes: the job is treated as stalled and does not lock the device.</div>
         }
       </div>
       @if (restrictionNote) { <div class="hint">{{ restrictionNote }}</div> }
@@ -746,7 +765,9 @@
             <div class="tab-actions">
               <button mat-stroked-button [disabled]="blocked(d, 'install')" (click)="openInstall([d], 'app')"><mat-icon>add</mat-icon>Install App</button>
               <button mat-stroked-button [disabled]="blocked(d, 'install', 'app_lifecycle')" (click)="garbageCollectApps(d)"><mat-icon>cleaning_services</mat-icon>Clean up all apps</button>
+              <button mat-stroked-button type="button" [disabled]="appsRefreshing.has(d.id)" (click)="refreshApps(d)" matTooltip="Fetch the app list from the device now"><mat-icon>refresh</mat-icon>Refresh</button>
             </div>
+            @if (appsRefreshError.get(d.id); as e) { <div class="banner err"><mat-icon>error_outline</mat-icon><span>{{ e }}</span></div> }
             <div class="rugix-table-wrap inner-wrap" tabindex="0">
             <table class="rugix-table compact apps-table">
               <thead><tr><th class="w-exp"><span class="sr-only">Expand</span></th><th>App</th><th>Version</th><th>Generation</th><th>Status</th><th class="c-md">Orchestrator</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
