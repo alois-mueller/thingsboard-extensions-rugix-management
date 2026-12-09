@@ -137,20 +137,21 @@ export class RugixInstallDialogComponent implements OnInit {
 
   /** Firmware upgrade to a single channel target: the version is fixed and can only be changed under Advanced. */
   get fixedMode(): boolean {
-    return this.isSystem && !!this.targetVersion && (this.loadingPackages || !!this.targetPackage);
+    return (this.isSystem || !!this.data.preselect?.app) && !!this.targetVersion && (this.loadingPackages || !!this.targetPackage);
   }
 
   /** Hint about the channel target below the package selection. */
   get targetNote(): { text: string; warn: boolean } | null {
     const t = this.data.targets || [];
-    if (this.isSystem === false || !t.length || this.loadingPackages) {
+    if (!t.length || this.loadingPackages) {
       return null;
     }
+    const noun = this.isSystem ? 'firmware package' : `package for ${this.data.preselect?.app || 'the app'}`;
     if (t.length > 1) {
       return {text: `The selected devices follow different channel targets (${t.join(', ')}) – choose the package for all of them.`, warn: true};
     }
     if (!this.targetPackage) {
-      return {text: `No firmware package with the channel target ${t[0]} found – add it in the Updates view or choose another one.`, warn: true};
+      return {text: `No ${noun} with the channel target ${t[0]} found – add it in the ${this.isSystem ? 'Updates' : 'Apps'} view or choose another one.`, warn: true};
     }
     if (!this.useCustomUrl && this.selectedPackage && !sameVersion(this.selectedPackage.version, t[0])) {
       return {text: `This is not the channel target (${t[0]}).`, warn: true};
@@ -192,9 +193,15 @@ export class RugixInstallDialogComponent implements OnInit {
     return urlIssue(this.url, this.data.settings.security.requireHttps);
   }
 
-  /** Edge OS versions the selected devices run now (distinct). */
+  /** Whether a from → to version line is shown: firmware upgrades and updates of one named app. */
+  get showVersions(): boolean {
+    return this.isSystem || !!this.data.preselect?.app;
+  }
+
+  /** Versions the selected devices run now (distinct): Edge OS, or the version of the app being updated. */
   get currentVersions(): string[] {
-    return Array.from(new Set(this.data.devices.map(d => d.hardware.osVersion || '—')));
+    const app = this.data.preselect?.app;
+    return Array.from(new Set(this.data.devices.map(d => (app ? d.apps.find(a => a.name === app)?.version : d.hardware.osVersion) || '—')));
   }
 
   get fromLabel(): string {

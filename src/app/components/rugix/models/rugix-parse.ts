@@ -608,6 +608,28 @@ export function appTarget(targets: { [channel: string]: { [app: string]: string 
   return typeof v === 'string' && v ? v : undefined;
 }
 
+/** Keep only `{channel: {app: "version"}}` with plain string values (the attribute can be edited by hand). */
+export function sanitizeAppTargets(value: any): { [channel: string]: { [app: string]: string } } {
+  const out: { [channel: string]: { [app: string]: string } } = {};
+  if (!value || typeof value !== 'object') {
+    return out;
+  }
+  for (const ch of Object.keys(value)) {
+    if (!CHANNEL_NAME.test(ch) || !value[ch] || typeof value[ch] !== 'object') {
+      continue;
+    }
+    const apps: { [app: string]: string } = {};
+    for (const app of Object.keys(value[ch])) {
+      const v = value[ch][app];
+      if (app && typeof v === 'string' && v.trim()) {
+        apps[app] = v.trim();
+      }
+    }
+    out[ch] = apps;
+  }
+  return out;
+}
+
 /** Problems of a bundle URL: `error` blocks, `warn` is a hint (plain http, credentials or a SAS token inside the URL). */
 /**
  * Package metadata kept in the OTA package description (ThingsBoard has no field for it, and the description is the only

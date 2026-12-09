@@ -18,15 +18,18 @@ import {
   RugixComponent,
   RugixChartSeries,
   RugixDevice,
+  RugixIssue,
   RugixMachineStat,
   RugixSystemAction,
   RUGIX_STATS_RANGES,
   RugixStatsRange,
   RugixWidgetSettings
 } from '../models/rugix.models';
-import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState } from '../models/rugix.models';
+import { RugixAppGeneration, RugixAppInfo, RugixDaemonFeature, RugixJobEvent, RugixJobState, RugixJobStatus } from '../models/rugix.models';
 import { RugixDonutSegment } from '../charts/rugix-donut.component';
-import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState, sameVersion, appTarget } from '../models/rugix-parse';
+import { revpiSerial, splitDescription, backupNameIssue, hashParts, isRebootJob, isTerminalStatus, channelTarget, CHANNEL_NAME, displayUrl, compareVersions, appTarget, jobLabel, foldJobEvent, formatDateTime, fixMojibake, appStatusLabel, appStatusMessage, applyValue, downsample, capabilityLabel, mergeApps, providedIds, formatBytes, newDevice, parseSlots, firmwareState, sameVersion } from '../models/rugix-parse';
+import { buildPdf, PdfCell } from '../models/rugix-pdf';
+import { deviceSections, jobSections, sectionsToRows } from '../models/rugix-report';
 import { REVPI_ICON, RUGIX_LOGO } from '../models/rugix-icons';
 import { RugixJobHandle, RugixRpcService } from '../services/rugix-rpc.service';
 import {
@@ -49,6 +52,18 @@ interface FleetAlert {
   device: string;
   message: string;
   ts?: number;
+}
+
+/** An open task of a device (shown on the details page with a button that starts it). */
+interface DeviceTask {
+  id: string;
+  icon: string;
+  title: string;
+  detail: string;
+  button: string;
+  kind: 'commit' | 'firmware' | 'app-update' | 'app-start';
+  app?: RugixApp;
+  blocked: boolean;
 }
 
 interface JobGroup {
@@ -120,6 +135,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   tabIndex = 0;
 
   private readonly destroy$ = new Subject<void>();
+  private staleTimer: any;
 
   // ---- app generations (GET /api/apps/{app} via the gateway RPC "appInfo")
   appOpen = new Set<string>();
@@ -420,7 +436,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         this.onDataUpdated();
       }
       const now = this.jobStates.get(deviceId);
-      if (now && !isTerminalStatus(now.status)) {
+      if (now && !isTerminalStatus(now.status) && this.isJobActive(d)) {
         // a rebooting device drops the event stream; ask the gateway for the job's events again once the device answers
         const r = this.streamRestarts.get(now.id) || {n: 0, at: 0};
         if (isRebootJob(now) && d.active && Date.now() - now.ts > 8000 && r.n < 4 && Date.now() - r.at > 25000) {
@@ -432,8 +448,18 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** A running job without any event for this long is treated as lost (stream broken, device gone), not as running. */
+  static readonly STALE_JOB_MS = 30 * 60000;
+  /** A failed job only marks the device as faulty for this long; the job stays visible in the job log. */
+  static readonly FAILED_JOB_RELEVANT_MS = 24 * 3600000;
+
   isJobActive(d: RugixDevice): boolean {
-    return d.job?.status === 'running' || d.job?.status === 'queued';
+    return (d.job?.status === 'running' || d.job?.status === 'queued')
+      && Date.now() - (d.job.ts || 0) < RugixAgentsComponent.STALE_JOB_MS;
+  }
+
+  private isJobStale(d: RugixDevice): boolean {
+    return (d.job?.status === 'running' || d.job?.status === 'queued') && !this.isJobActive(d);
   }
 
   // ---- fleet overview
@@ -454,10 +480,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   alertsExpanded = false;
 
   /** Online / offline / error / warning counts for the Devices toolbar. */
-  get fleetSummary(): { online: number; offline: number; error: number; warning: number; healthy: number; outdated: number } {
-    const c = {online: 0, offline: 0, error: 0, warning: 0, healthy: 0, outdated: 0};
+  get fleetSummary(): { online: number; offline: number; error: number; warning: number; healthy: number; tasks: number } {
+    const c = {online: 0, offline: 0, error: 0, warning: 0, healthy: 0, tasks: 0};
     for (const d of this.devices) {
-      if (d.firmware === 'differs') { c.outdated++; }
+      if (this.tasksOf(d).length) { c.tasks++; }
       if (d.active) { c.online++; } else { c.offline++; }
       if (d.health === 'error') { c.error++; } else if (d.health === 'warning') { c.warning++; } else if (d.health === 'healthy') { c.healthy++; }
     }
@@ -489,7 +515,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   openAlert(a: FleetAlert): void {
     const d = this.devices.find(x => x.id === a.deviceId);
-    if (d) {
+    if (d && this.selectedId !== d.id) {
       this.select(d);
     }
   }
@@ -497,7 +523,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   onFirmwareSegment(key: string): void {
     this.clearFilters();
     this.search = '';
-    this.firmwareFilter = key === 'differs';
+    // devices with an update available have at least a firmware task
+    this.tasksFilter = key === 'differs';
     this.setView('devices');
   }
 
@@ -539,9 +566,12 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const os = new Map<string, number>();
     const jobs = {succeeded: 0, running: 0, failed: 0, none: 0};
     const fw = {current: 0, differs: 0, unknown: 0};
-    const push = (d: RugixDevice, severity: 'error' | 'warning', category: string, message: string, ts?: number) =>
+    const push = (d: RugixDevice, severity: 'error' | 'warning', category: string, message: string, ts?: number) => {
       alerts.push({severity, category, deviceId: d.id, device: d.label || d.name, message, ts});
+      d.issues?.push({severity, category, message, ts});
+    };
     for (const d of this.devices) {
+      d.issues = [];
       let level: 'healthy' | 'warning' | 'error' | 'offline' = 'healthy';
       const raise = (l: 'warning' | 'error') => { if (level !== 'error') { level = (l === 'error' || level === 'healthy') ? l : level; } };
       if (!d.active) {
@@ -549,7 +579,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         push(d, 'warning', 'connectivity', 'Device is offline', d.lastSeen);
       } else {
         if (d.insecure) {
-          raise('error'); push(d, 'error', 'security', 'Rugix Ctrl security bypasses enabled');
+          raise('warning'); push(d, 'warning', 'security', 'Rugix Ctrl security bypasses enabled (development only)');
         }
         if (d.stateStatus === 'error') {
           raise('error'); push(d, 'error', 'state', 'State management reports an error');
@@ -557,26 +587,24 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         if (d.componentsConsistent === false) {
           raise('warning'); push(d, 'warning', 'components', 'Component set is inconsistent');
         }
-        if (d.firmware === 'differs') {
-          raise('warning'); push(d, 'warning', 'update', `Update available: the ${this.channelOf(d)} channel targets ${d.target}, the device runs ${d.hardware.osVersion}`);
-        }
-        if (d.commitPending) {
-          raise('warning');
-          push(d, 'warning', 'update', `Running boot group ${d.activeGroup}, default is ${d.defaultGroup} – commit pending (${d.autoCommit ? 'auto-commit is on, the rule chain commits after the device reconnected' : 'auto-commit is off, commit by hand'})`);
-        }
         for (const a of d.apps) {
           const st = appStatusLabel(a.status);
-          if (st === 'failed' || st === 'stopped') {
-            raise('error'); push(d, 'error', 'app', `App ${a.name} is ${st}${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`);
-          } else if (st === 'unhealthy') {
-            raise('warning'); push(d, 'warning', 'app', `App ${a.name} is unhealthy${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`);
+          if (st === 'failed') {
+            raise('error'); push(d, 'error', 'apps', `App ${a.name} failed${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`);
+          } else if (st === 'unhealthy' || st === 'stopped') {
+            raise('warning'); push(d, 'warning', 'apps', `App ${a.name} is ${st}${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`);
           }
         }
       }
-      if (d.job?.status === 'failed') {
+      if (this.isJobStale(d)) {
+        if (d.active) { raise('warning'); }
+        push(d, 'warning', 'job', `Job ${jobLabel(d.job.title, d.job.kind)} reported no progress for ${Math.round(RugixAgentsComponent.STALE_JOB_MS / 60000)} min`.replace('  ', ' '), d.job.ts);
+      }
+      if (d.job?.status === 'failed' && Date.now() - d.job.ts < RugixAgentsComponent.FAILED_JOB_RELEVANT_MS) {
         push(d, 'error', 'job', `Job failed: ${d.job.failure || jobLabel(d.job.title, d.job.kind)}`.trim(), d.job.ts);
         if (d.active) { raise('error'); }
       }
+      d.issues.sort((a, b) => (a.severity === 'error' ? 0 : 1) - (b.severity === 'error' ? 0 : 1));
       d.health = level;
       d.warnings = this.warningsOf(d);
       count[level]++;
@@ -584,7 +612,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       const v = d.hardware.osVersion || 'unknown';
       os.set(v, (os.get(v) || 0) + 1);
       const js = d.job?.status;
-      if (js === 'succeeded') { jobs.succeeded++; } else if (js === 'running' || js === 'queued') { jobs.running++; }
+      if (js === 'succeeded') { jobs.succeeded++; } else if (this.isJobActive(d)) { jobs.running++; }
       else if (js === 'failed') { jobs.failed++; } else { jobs.none++; }
     }
     this.overviewStatus = [
@@ -689,7 +717,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         case 'job-changed':
           g.title = e.title || g.title;
           g.kind = e.kind || g.kind;
-          g.status = e.status || g.status;
+          // a finished job stays finished when replayed events arrive later (same rule as `foldJobEvent`)
+          if (e.status && e.status !== 'unknown' && !(isTerminalStatus(g.status as RugixJobStatus) && !isTerminalStatus(e.status))) {
+            g.status = e.status;
+          }
           if (e.failureMessage) {
             g.failure = e.failureMessage;
           }
@@ -900,6 +931,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.view = RugixAgentsComponent.lastView.get(this.widgetKey) || (this.settings.defaultView === 'devices' ? 'devices' : 'overview');
     this.syncFleet();
     this.onDataUpdated();
+    // a job turns "stale" with the passing of time, without any new data: re-evaluate once a minute
+    this.staleTimer = setInterval(() => { this.computeOverview(); this.cd.markForCheck(); }, 60000);
     this.loadChannels();
     this.loadPackages();
     setTimeout(() => this.centerView(false), 300);
@@ -907,6 +940,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearInterval(this.arrowTimer);
+    clearInterval(this.staleTimer);
     this.verifyTimers.forEach(t => clearTimeout(t));
     clearTimeout(this.jobsReloadTimer);
     this.fleetTimer?.unsubscribe();
@@ -965,8 +999,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
           d.channel = pending;
         }
       }
-      d.target = channelTarget(this.settings.channels, this.channelOf(d));
-      d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+      this.updateTargets(d);
       this.trackJob(d);
       return d;
     }).sort((a, b) => (a.label || a.name).localeCompare(b.label || b.name));
@@ -987,7 +1020,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   statusFilter: 'all' | 'online' | 'offline' = 'all';
   healthFilter: '' | 'healthy' | 'warning' | 'error' | 'offline' = '';
 
-  firmwareFilter = false;
+  /** Only devices with open tasks. */
+  tasksFilter = false;
   channelSaving = false;
 
   // ---- Updates / Apps views (ThingsBoard OTA packages with an external URL)
@@ -1106,11 +1140,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   // ---- Channels view (config stored as tenant attribute)
   chDraft: { name: string; version: string }[] = [];
-  /** App targets per channel being edited (saved together with the channels). */
-  appDraft: { channel: string; app: string; version: string }[] = [];
-  atChannel = '';
-  atApp = '';
-  atVersion = '';
+  /** App target versions of the draft: one row per channel and app. */
+  chApps: { channel: string; app: string; version: string }[] = [];
   chDefault = '';
   chNew = '';
   chDirty = false;
@@ -1143,10 +1174,26 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Firmware and app versions of a device compared with the targets of its release channel. */
+  private updateTargets(d: RugixDevice): void {
+    const channel = this.channelOf(d);
+    d.target = channelTarget(this.settings.channels, channel);
+    d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+    for (const a of d.apps) {
+      a.target = appTarget(this.settings.appTargets, channel, a.name);
+      a.versionState = a.target ? firmwareState(a.version, a.target) : 'unknown';
+    }
+    d.appsOutdated = d.apps.filter(a => a.versionState === 'differs').length;
+  }
+
+  /** Apps of a device whose version differs from the channel target, for tooltips. */
+  outdatedAppsText(d: RugixDevice): string {
+    return d.apps.filter(a => a.versionState === 'differs').map(a => `${a.name} ${a.version || '?'} → ${a.target}`).join(', ');
+  }
+
   private refreshFirmware(): void {
     for (const d of this.devices) {
-      d.target = channelTarget(this.settings.channels, this.channelOf(d));
-      d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+      this.updateTargets(d);
     }
     this.computeOverview();
     this.cd.markForCheck();
@@ -1155,72 +1202,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   resetDraft(): void {
     this.chDraft = Object.entries(this.settings.channels).map(([name, version]) => ({name, version: version || ''}));
+    this.chApps = [];
+    for (const [channel, apps] of Object.entries(this.settings.appTargets || {})) {
+      Object.entries(apps).forEach(([app, version]) => this.chApps.push({channel, app, version}));
+    }
+
     this.chDefault = this.settings.defaultChannel;
-    this.appDraft = Object.entries(this.settings.appTargets || {}).flatMap(([channel, apps]) =>
-      Object.entries(apps).map(([app, version]) => ({channel, app, version})));
     this.chDirty = false;
     this.chNew = '';
-    this.atApp = '';
-    this.atVersion = '';
-  }
-
-  /** App names known from the devices and the software packages (suggestions for an app target). */
-  get knownApps(): string[] {
-    const names = new Set<string>();
-    this.devices.forEach(d => d.apps.forEach(a => names.add(a.name)));
-    this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE).forEach(p => { if (p.title) { names.add(p.title); } });
-    return Array.from(names).sort();
-  }
-
-  /** Versions to choose for an app target: software packages of the app plus the versions running on devices, newest first. */
-  appVersions(app: string): string[] {
-    if (!app) { return []; }
-    const key = app.toLowerCase();
-    const found = new Map<string, string>();
-    const add = (v: string | undefined) => { if (v && !Array.from(found.values()).some(x => sameVersion(x, v))) { found.set(v, v); } };
-    this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && [p.title, p.tag].some(n => (n || '').toLowerCase() === key))
-      .forEach(p => add(p.version));
-    this.devices.forEach(d => d.apps.filter(a => a.name.toLowerCase() === key).forEach(a => add(a.version)));
-    return Array.from(found.values()).sort((a, b) => compareVersions(b, a) ?? b.localeCompare(a));
-  }
-
-  onAppTargetAppChange(): void {
-    this.atVersion = '';
-  }
-
-  /** `''` when the app target to add is acceptable. */
-  get atError(): string {
-    const app = this.atApp.trim(), ver = this.atVersion.trim();
-    if (!this.atChannel || !app || !ver) { return 'Choose channel, app and version'; }
-    return this.appDraft.some(r => r.channel === this.atChannel && r.app === app) ? 'This channel already has a target for this app' : '';
-  }
-
-  addAppTarget(): void {
-    if (this.atError) { return; }
-    this.appDraft = [...this.appDraft, {channel: this.atChannel, app: this.atApp.trim(), version: this.atVersion.trim()}];
-    this.atApp = '';
-    this.atVersion = '';
-    this.chDirty = true;
-  }
-
-  removeAppTarget(row: { channel: string; app: string; version: string }): void {
-    this.appDraft = this.appDraft.filter(r => r !== row);
-    this.chDirty = true;
-  }
-
-  /** Target version of an app on the channel of the device (from the Channels view). */
-  appTargetOf(d: RugixDevice, a: RugixApp): string | undefined {
-    return appTarget(this.settings.appTargets, this.channelOf(d), a.name);
-  }
-
-  /** The channel names a different version than the app runs: an update is available. */
-  appUpdate(d: RugixDevice, a: RugixApp): string | undefined {
-    const t = this.appTargetOf(d, a);
-    return t && a.version && firmwareState(a.version, t) === 'differs' ? t : undefined;
-  }
-
-  updateApp(d: RugixDevice, a: RugixApp, version: string): void {
-    this.openInstall([d], 'app', {app: a.name, version});
   }
 
   /** Devices following a channel, and how many of them are outdated. */
@@ -1242,7 +1231,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   removeChannel(name: string): void {
     this.chDraft = this.chDraft.filter(c => c.name !== name);
-    this.appDraft = this.appDraft.filter(r => r.channel !== name);
+    this.chApps = this.chApps.filter(r => r.channel !== name);
     if (this.chDefault === name) { this.chDefault = this.chDraft[0]?.name || ''; }
     this.chDirty = true;
   }
@@ -1254,12 +1243,47 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return this.chDraft.some(c => c.name === name) ? 'Channel exists' : '';
   }
 
+  appRows(channel: string): { channel: string; app: string; version: string }[] {
+    return this.chApps.filter(r => r.channel === channel);
+  }
+
+  /** Apps that can still get a target in a channel: the ones running on devices that are not set there yet. */
+  appChoices(channel: string): string[] {
+    const used = new Set(this.appRows(channel).map(r => r.app));
+    const names = new Set<string>();
+    this.devices.forEach(d => d.apps.forEach(a => names.add(a.name)));
+    return Array.from(names).filter(n => !used.has(n)).sort((a, b) => a.localeCompare(b));
+  }
+
+  addAppTarget(channel: string, app: string): void {
+    if (!app || this.appRows(channel).some(r => r.app === app)) {
+      return;
+    }
+    this.chApps = [...this.chApps, {channel, app, version: ''}];
+    this.chDirty = true;
+  }
+
+  removeAppTarget(row: { channel: string; app: string }): void {
+    this.chApps = this.chApps.filter(r => r !== row);
+    this.chDirty = true;
+  }
+
+  /** Versions offered for an app: the software packages named like the app, otherwise all software versions. */
+  appVersionOptions(app: string, current: string): string[] {
+    const sw = this.packagesAll.filter(p => p.type === OtaUpdateType.SOFTWARE && p.version);
+    const own = sw.filter(p => p.title === app || p.tag === app);
+    const set = new Set((own.length ? own : sw).map(p => p.version));
+    const list = Array.from(set).sort((a, b) => compareVersions(b, a) || 0);
+    return current && !list.includes(current) ? [current, ...list] : list;
+  }
+
   chVersionInvalid(v: string): boolean {
     return !!v.trim() && compareVersions(v, v) === null;
   }
 
   get chValid(): boolean {
-    return this.chDraft.length > 0 && this.chDraft.some(c => c.name === this.chDefault) && !this.chDraft.some(c => this.chVersionInvalid(c.version));
+    return this.chDraft.length > 0 && this.chDraft.some(c => c.name === this.chDefault) && !this.chDraft.some(c => this.chVersionInvalid(c.version))
+      && !this.chApps.some(r => this.chVersionInvalid(r.version));
   }
 
   saveChannels(): void {
@@ -1268,14 +1292,16 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     }
     const channels: { [name: string]: string } = {};
     this.chDraft.forEach(c => channels[c.name] = c.version.trim());
-    const appTargets: { [channel: string]: { [app: string]: string } } = {};
-    this.appDraft.filter(r => channels[r.channel] !== undefined).forEach(r => (appTargets[r.channel] = appTargets[r.channel] || {})[r.app] = r.version);
-    const config = {channels, defaultChannel: this.chDefault, appTargets};
+    const apps: { [channel: string]: { [app: string]: string } } = {};
+    this.chApps.filter(r => r.version.trim() && Object.prototype.hasOwnProperty.call(channels, r.channel)).forEach(r => {
+      (apps[r.channel] = apps[r.channel] || {})[r.app] = r.version.trim();
+    });
+    const config = {channels, defaultChannel: this.chDefault, appTargets: apps};
     this.chSaving = true;
     this.rpc.saveChannelConfig(this.settings, this.tenantId, config).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
         this.settings.channels = channels;
-        this.settings.appTargets = appTargets;
+        this.settings.appTargets = apps;
         this.settings.defaultChannel = this.chDefault;
         this.chSource = 'tenant';
         this.chSaving = false;
@@ -1295,11 +1321,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   }
 
   get filtersActive(): boolean {
-    return this.statusFilter !== 'all' || !!this.healthFilter || this.firmwareFilter;
+    return this.statusFilter !== 'all' || !!this.healthFilter || this.tasksFilter;
   }
 
-  toggleFirmware(): void {
-    this.firmwareFilter = !this.firmwareFilter;
+  toggleTasks(): void {
+    this.tasksFilter = !this.tasksFilter;
     this.pageIndex = 0;
   }
 
@@ -1417,8 +1443,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       next: () => {
         this.channelPending.set(d.id, channel);
         d.channel = channel;
-        d.target = channelTarget(this.settings.channels, channel);
-        d.firmware = d.target ? firmwareState(d.hardware.osVersion, d.target) : 'unknown';
+        this.updateTargets(d);
         this.channelSaving = false;
         this.computeOverview();
         this.cd.markForCheck();
@@ -1488,7 +1513,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   clearFilters(): void {
     this.statusFilter = 'all';
     this.healthFilter = '';
-    this.firmwareFilter = false;
+    this.tasksFilter = false;
     this.pageIndex = 0;
   }
 
@@ -1559,45 +1584,182 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     return Math.round(s / 86400) + ' d ago';
   }
 
-  /** Optional columns of the device table (device, connection and actions are always shown). Default: all but State. */
-  readonly deviceColumns: { id: string; label: string }[] = [
-    {id: 'os', label: 'Edge OS'}, {id: 'group', label: 'Active / default'}, {id: 'channel', label: 'Release channel'},
-    {id: 'autocommit', label: 'Auto-commit'}, {id: 'state', label: 'State'}, {id: 'api', label: 'Rugix API'}, {id: 'job', label: 'Last job'}
-  ];
-  private readonly columnsKey = 'rugix.deviceColumns';
-  columnsOn: Set<string> = this.loadColumns();
-
-  private loadColumns(): Set<string> {
-    const all = ['os', 'group', 'channel', 'autocommit', 'api', 'job'];
-    try {
-      const stored = JSON.parse(localStorage.getItem(this.columnsKey) || 'null');
-      if (Array.isArray(stored)) {
-        return new Set(stored.filter((c: any) => this.deviceColumns.some(x => x.id === c)));
-      }
-    } catch { /* storage not available: defaults */ }
-    return new Set(all);
+  /** Release time of the installed firmware: creation time of the OTA package carrying the device's Edge OS version. */
+  private firmwareReleased(d: RugixDevice): number | undefined {
+    const v = (d.hardware.osVersion || '').trim();
+    if (!v) { return undefined; }
+    const p = this.packagesAll.find(x => x.type === OtaUpdateType.FIRMWARE && (x.version === v || x.title === v));
+    return p?.createdTime;
   }
 
-  toggleColumn(id: string): void {
-    if (this.columnsOn.has(id)) {
-      this.columnsOn.delete(id);
-    } else {
-      this.columnsOn.add(id);
+  /** Compliance report of the filtered devices (audit evidence: version, patch age, commit state, security flags, offline time). */
+  private complianceRows(now: number): {head: string[]; rows: string[][]} {
+    const days = (ts?: number) => ts ? String(Math.floor((now - ts) / 86400000)) : '';
+    const iso = (ts?: number) => ts ? new Date(ts).toISOString() : '';
+    const yn = (v?: boolean) => v === undefined ? '' : v ? 'yes' : 'no';
+    const head = ['Device', 'Label', 'Serial', 'Status', 'Edge OS version', 'Channel', 'Channel target', 'Firmware state',
+      'Firmware released', 'Patch age (days)', 'Apps outdated', 'Commit pending', 'Auto-commit', 'Security bypass',
+      'State management', 'Components consistent', 'Online', 'Offline since', 'Offline duration (days)', 'Open issues'];
+    const rows = this.filtered.map(d => {
+      const released = this.firmwareReleased(d);
+      const offline = d.active ? undefined : (d.stateSince || d.lastSeen);
+      return [d.name, d.label, d.hardware.serial || '', d.health || '', d.hardware.osVersion || '', this.channelOf(d), d.target || '', d.firmware || '',
+        iso(released), days(released), String(d.appsOutdated || 0), yn(d.commitPending), yn(d.autoCommit), yn(d.insecure),
+        d.stateStatus || '', yn(d.componentsConsistent), yn(d.active), iso(offline), days(offline),
+        (d.issues || []).filter(i => i.category !== 'connectivity').map(i => `${i.severity}: ${i.message}`).join(' | ')];
+    });
+    return {head, rows};
+  }
+
+  /** Semicolon separated (Excel, de), every cell quoted, spreadsheet formulas neutralised (CSV injection). */
+  private toCsv(rows: string[][]): string {
+    const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? '\'' + v : v).replace(/"/g, '""')}"`;
+    return '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n');
+  }
+
+  private saveBlob(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  exportCompliance(format: 'csv' | 'pdf'): void {
+    const now = Date.now();
+    const {head, rows} = this.complianceRows(now);
+    const stamp = new Date(now).toISOString().slice(0, 10);
+    if (format === 'csv') {
+      const csv = this.toCsv([[...head, 'Report time', 'Generated by'], ...rows.map(r => [...r, new Date(now).toISOString(), this.reportUser()]), [this.copyright(now)]]);
+      this.saveBlob(new Blob([csv], {type: 'text/csv;charset=utf-8'}), `rugix-compliance-${stamp}.csv`);
+      return;
     }
-    this.columnsOn = new Set(this.columnsOn);
-    try {
-      localStorage.setItem(this.columnsKey, JSON.stringify(Array.from(this.columnsOn)));
-    } catch { /* not persisted */ }
+    const list = this.filtered;
+    const count = (f: (d: RugixDevice) => boolean) => list.filter(f).length;
+    const pick = ['Device', 'Serial', 'Status', 'Edge OS version', 'Channel target', 'Patch age (days)', 'Apps outdated', 'Commit pending', 'Security bypass', 'Offline duration (days)', 'Open issues'];
+    const widths: {[k: string]: number} = {'Device': 125, 'Serial': 52, 'Status': 48, 'Edge OS version': 62, 'Channel target': 62, 'Patch age (days)': 60, 'Apps outdated': 50, 'Commit pending': 50, 'Security bypass': 50, 'Offline duration (days)': 56, 'Open issues': 250};
+    const shortHead: {[k: string]: string} = {'Edge OS version': 'Edge OS', 'Channel target': 'Target', 'Patch age (days)': 'Patch (d)', 'Apps outdated': 'Apps old', 'Commit pending': 'Commit', 'Security bypass': 'Bypass', 'Offline duration (days)': 'Offline (d)'};
+    const idx = pick.map(h => head.indexOf(h));
+    const col = (h: string) => head.indexOf(h);
+    const tone = (h: string, v: string, r: string[]): {bad: boolean; good: boolean} => {
+      const bad = (x: boolean) => ({bad: x, good: false});
+      const good = (x: boolean) => ({bad: false, good: x});
+      switch (h) {
+        case 'Status': return v === 'healthy' ? good(true) : bad(v === 'error' || v === 'warning' || v === 'offline');
+        case 'Edge OS version': return r[col('Firmware state')] === 'differs' ? bad(true) : good(r[col('Firmware state')] === 'current');
+        case 'Apps outdated': return Number(v) > 0 ? bad(true) : good(true);
+        case 'Commit pending': return v === 'yes' ? bad(true) : good(v === 'no');
+        case 'Security bypass': return v === 'yes' ? bad(true) : good(v === 'no');
+        case 'Offline duration (days)': return bad(r[col('Online')] === 'no');
+        case 'Open issues': return bad(v !== '');
+        default: return {bad: false, good: false};
+      }
+    };
+    const blob = buildPdf({
+      landscape: true,
+      title: 'Rugix compliance report',
+      info: [
+        `Generated ${new Date(now).toLocaleString()} (${new Date(now).toISOString()}) - ${list.length} ${list.length === 1 ? 'device' : 'devices'}${this.search || this.tasksFilter ? ' (filtered view)' : ''}`,
+        `Generated by ${this.reportUser()}`,
+        `Healthy ${count(d => d.health === 'healthy')} - Warning ${count(d => d.health === 'warning')} - Error ${count(d => d.health === 'error')} - Offline ${count(d => d.health === 'offline')} - Update pending commit ${count(d => d.commitPending)} - Security bypass enabled ${count(d => !!d.insecure)} - Firmware differs from channel target ${count(d => d.firmware === 'differs')}`
+      ],
+      sections: [{
+        columns: pick.map(h => ({title: shortHead[h] || h, width: widths[h]})),
+        rows: rows.map(r => pick.map((h, k): PdfCell => ({text: r[idx[k]], ...tone(h, r[idx[k]], r)})))
+      }],
+      footer: `${this.settings.title} - patch age = days since the installed firmware package was added to ThingsBoard`,
+      copyright: this.copyright(now)
+    });
+    this.saveBlob(blob, `rugix-compliance-${stamp}.pdf`);
   }
 
-  resetColumns(): void {
-    this.columnsOn = new Set(['os', 'group', 'channel', 'autocommit', 'api', 'job']);
-    try { localStorage.removeItem(this.columnsKey); } catch { /* ignore */ }
+  /** User generating a report: "First Last (login)", falling back to the login. */
+  private reportUser(): string {
+    const u = this.ctx.currentUser as any;
+    const name = [u?.firstName, u?.lastName].filter(Boolean).join(' ');
+    const login = u?.sub || u?.email || u?.userId || 'unknown';
+    return name ? `${name} (${login})` : String(login);
   }
 
-  /** Classes of the device table that collapse the columns the user switched off (the grid tracks become 0 wide). */
-  get columnClasses(): string {
-    return this.deviceColumns.filter(c => !this.columnsOn.has(c.id)).map(c => 'off-' + c.id).join(' ');
+  private copyright(now: number): string {
+    return `\u00a9 ${new Date(now).getFullYear()} Alois M\u00fcller. All rights reserved.`;
+  }
+
+  /** All details of one device as PDF or CSV. */
+  exportDevice(d: RugixDevice, format: 'csv' | 'pdf'): void {
+    const days = this.jobsDays;
+    const now = Date.now();
+    const link = new TimePageLink(1000, 0, null, {property: 'createdTime', direction: 'DESC' as any}, now - days * 86400000, now);
+    forkJoin([
+      this.rpc.loadJobEvents(this.settings, d, 5000, now - days * 86400000).pipe(
+        map(events => this.groupJobs(events).sort((a, b) => b.start - a.start)), catchError(() => of(null))),
+      this.auditService.getAuditLogsByEntityId({entityType: EntityType.DEVICE, id: d.id}, link, {ignoreLoading: true, ignoreErrors: true} as any).pipe(
+        map(page => page.data || []), catchError(() => of([] as AuditLog[])))
+    ]).pipe(takeUntil(this.destroy$)).subscribe(([jobs, logs]) =>
+      this.buildDeviceReport(d, format, jobs ? this.withVersionChanges(jobs, logs) : null, days));
+  }
+
+  /** Version of an install URL: the OTA package pointing to it, else the bundle file name. */
+  private versionOfUrl(url: string): string {
+    const pkg = this.packagesAll.find(p => p.url === url);
+    if (pkg) {
+      return pkg.version || pkg.title;
+    }
+    const file = decodeURIComponent((url.split('?')[0].split('/').pop() || '')).replace(/\.rugixb(_signed)?$/i, '');
+    return file;
+  }
+
+  /**
+   * Adds target version and initiator to jobs: the audit log of the install RPC carries the job id (`uuid`) and bundle URL.
+   * The old version of a firmware upgrade is the target of the previous successful upgrade (unknown for the first one).
+   */
+  private withVersionChanges(jobs: JobGroup[], logs: AuditLog[]): (JobGroup & {change?: string; by?: string})[] {
+    const byJob = new Map<string, {url: string; user: string}>();
+    for (const l of logs) {
+      const rpc = (l.actionData as any)?.rpcRequest || l.actionData;
+      if (!rpc || !/FromUrl$/i.test(String(rpc.method || ''))) { continue; }
+      try {
+        const params = typeof rpc.params === 'string' ? JSON.parse(rpc.params) : rpc.params;
+        if (params?.uuid && params?.url) { byJob.set(String(params.uuid), {url: String(params.url), user: l.userName || ''}); }
+      } catch { /* params are not JSON */ }
+    }
+    let previous = '';
+    const out = [...jobs].sort((a, b) => a.start - b.start).map(j => {
+      const info = byJob.get(j.id);
+      if (!info) { return {...j}; }
+      const target = this.versionOfUrl(info.url);
+      const firmware = /system|firmware|update/i.test(`${j.title} ${j.kind}`) && !/app/i.test(`${j.title} ${j.kind}`);
+      const change = firmware ? `${previous || 'unknown'} \u2192 ${target}` : target;
+      if (firmware && j.status === 'succeeded') { previous = target; }
+      return {...j, change, by: info.user};
+    });
+    return out.sort((a, b) => b.start - a.start);
+  }
+
+  private buildDeviceReport(d: RugixDevice, format: 'csv' | 'pdf', jobs: JobGroup[] | null, days: number): void {
+    const now = Date.now();
+    const fmt = (ts?: number) => ts ? this.fmt(ts, true).replace(/\s*Uhr$/, '') : '';
+    const sections = [...deviceSections(d, {
+      now, channel: this.channelOf(d), released: this.firmwareReleased(d),
+      tasks: this.tasksOf(d).map(t => ({title: t.title, detail: t.detail})),
+      problemTitle: p => this.problemTitle(p), problemText: p => this.problemText(p), fmt
+    }), ...jobSections(jobs, days, fmt)];
+    const base = `rugix-${(d.name || d.id).replace(/[^A-Za-z0-9._-]+/g, '_')}-${new Date(now).toISOString().slice(0, 10)}`;
+    if (format === 'csv') {
+      const rows = [['Section', 'Item', 'Property', 'Value'], ['Device', '', 'Report time', new Date(now).toISOString()], ['Device', '', 'Generated by', this.reportUser()], ...sectionsToRows(sections), [this.copyright(now)]];
+      this.saveBlob(new Blob([this.toCsv(rows)], {type: 'text/csv;charset=utf-8'}), base + '.csv');
+      return;
+    }
+    this.saveBlob(buildPdf({
+      title: `Device report: ${d.label || d.name}`,
+      info: [`${d.name}${(d.hardware.serial ? ' - serial ' + d.hardware.serial : '')}`, `Generated ${new Date(now).toLocaleString()} (${new Date(now).toISOString()}) by ${this.reportUser()}`],
+      sections,
+      footer: `${this.settings.title} - patch age = days since the installed firmware package was added to ThingsBoard`,
+      copyright: this.copyright(now)
+    }), base + '.pdf');
   }
 
   sortKey = 'name';
@@ -1613,9 +1775,67 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.pageIndex = 0;
   }
 
+  // ---- column selection of the device table
+  readonly tableColumns = [
+    {key: 'connection', label: 'Connection'}, {key: 'health', label: 'Health'}, {key: 'os', label: 'Edge OS'},
+    {key: 'group', label: 'Active / default'}, {key: 'channel', label: 'Release channel'}, {key: 'autocommit', label: 'Auto-commit'}, {key: 'state', label: 'State'},
+    {key: 'api', label: 'Rugix API'}, {key: 'job', label: 'Last job'}
+  ];
+  private static readonly DEFAULT_COLUMNS = ['connection', 'health', 'job'];
+  private static readonly COLUMNS_STORAGE = 'rugix.deviceTable.columns';
+  visibleCols = new Set<string>(RugixAgentsComponent.loadColumns());
+
+  private static loadColumns(): string[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(RugixAgentsComponent.COLUMNS_STORAGE) || 'null');
+      if (Array.isArray(v)) {
+        return v.filter(k => typeof k === 'string');
+      }
+    } catch { /* storage unavailable or invalid */ }
+    return RugixAgentsComponent.DEFAULT_COLUMNS;
+  }
+
+  col(key: string): boolean {
+    return this.visibleCols.has(key);
+  }
+
+  get visibleColCount(): number {
+    return this.tableColumns.filter(c => this.visibleCols.has(c.key)).length;
+  }
+
+  get columnsCustomized(): boolean {
+    const def = RugixAgentsComponent.DEFAULT_COLUMNS;
+    return this.visibleCols.size !== def.length || def.some(k => !this.visibleCols.has(k));
+  }
+
+  toggleCol(key: string): void {
+    if (this.visibleCols.has(key)) {
+      this.visibleCols.delete(key);
+      if (this.sortKey === (key === 'connection' ? 'status' : key)) {
+        this.sortKey = 'name';
+        this.sortDir = 'asc';
+      }
+    } else {
+      this.visibleCols.add(key);
+    }
+    this.saveColumns();
+  }
+
+  resetCols(): void {
+    this.visibleCols = new Set(RugixAgentsComponent.DEFAULT_COLUMNS);
+    this.saveColumns();
+  }
+
+  private saveColumns(): void {
+    try {
+      localStorage.setItem(RugixAgentsComponent.COLUMNS_STORAGE, JSON.stringify([...this.visibleCols]));
+    } catch { /* storage unavailable */ }
+  }
+
   private sortValue(d: RugixDevice, key: string): string {
     switch (key) {
       case 'status': return d.active ? '1' : '0';
+      case 'health': return ({error: '0', warning: '1', offline: '2', healthy: '3'} as {[k: string]: string})[d.health || ''] || '4';
       case 'os': return d.hardware.osVersion || '';
       case 'group': return d.activeGroup || '';
       case 'channel': return this.channelOf(d) || '';
@@ -1632,7 +1852,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     const base = this.devices.filter(d =>
       (this.statusFilter === 'all' || (this.statusFilter === 'online') === d.active)
       && (!this.healthFilter || d.health === this.healthFilter)
-      && (!this.firmwareFilter || d.firmware === 'differs'));
+      && (!this.tasksFilter || this.tasksOf(d).length > 0));
     const list = q ? base.filter(d =>
       [d.name, d.label, d.hardware.osVersion, d.hardware.model, d.hardware.serial, revpiSerial(d.hardware.serial), d.hardware.productId, d.bootFlow, this.channelOf(d), d.activeGroup, d.defaultGroup,
         d.stateStatus, d.apiVersion, d.channel, d.job?.status, d.job?.title, d.active ? 'online' : 'offline']
@@ -1974,6 +2194,85 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
 
   // ------------------------------------------------------------------ actions
 
+  /** Open tasks of a device: firmware upgrade to the channel target, app updates, apps that are not running. */
+  tasksOf(d: RugixDevice): DeviceTask[] {
+    const tasks: DeviceTask[] = [];
+    const install = this.blocked(d, 'install');
+    if (d.commitPending) {
+      tasks.push({id: 'commit', icon: 'task_alt', kind: 'commit', button: 'Commit', blocked: this.blocked(d, 'power', 'system_commit'),
+        title: 'Commit the new system',
+        detail: `Running boot group ${d.activeGroup}, the default is ${d.defaultGroup} – without a commit the device falls back on the next boot`});
+    }
+    if (d.firmware === 'differs' && d.target) {
+      tasks.push({id: 'firmware', icon: 'download_for_offline', kind: 'firmware', button: 'Upgrade Firmware', blocked: install,
+        title: `Upgrade firmware to ${d.target}`,
+        detail: `Edge OS ${d.hardware.osVersion || '—'} → ${d.target} (${this.channelOf(d)} channel)`});
+    }
+    for (const a of d.apps) {
+      if (a.versionState === 'differs' && a.target) {
+        tasks.push({id: 'app-update:' + a.name, icon: 'apps', kind: 'app-update', app: a, button: 'Update App', blocked: install,
+          title: `Update ${a.name} to ${a.target}`,
+          detail: `${a.version || '—'} → ${a.target} (${this.channelOf(d)} channel)`});
+      }
+      const st = appStatusLabel(a.status);
+      if (st === 'stopped' || st === 'failed') {
+        tasks.push({id: 'app-start:' + a.name, icon: 'play_arrow', kind: 'app-start', app: a, button: 'Start App',
+          blocked: this.blocked(d, 'install', 'app_lifecycle'),
+          title: `Start ${a.name}`,
+          detail: `The app is ${st}${appStatusMessage(a.status) ? ': ' + appStatusMessage(a.status) : ''}`});
+      }
+    }
+    return tasks;
+  }
+
+  /** Issues listed on the details page and marked in the table: the offline notice has its own place. */
+  detailIssues(d: RugixDevice): RugixIssue[] {
+    return (d.issues || []).filter(i => i.category !== 'connectivity');
+  }
+
+  /** Worst severity of a device's issues (red triangle for errors, orange for warnings). */
+  issueLevel(d: RugixDevice): 'error' | 'warning' | null {
+    const list = this.detailIssues(d);
+    return list.some(i => i.severity === 'error') ? 'error' : (list.length ? 'warning' : null);
+  }
+
+  issueTitle(d: RugixDevice): string {
+    return this.detailIssues(d).map(i => `${i.severity === 'error' ? 'Error' : 'Warning'}: ${i.message}`).join(' · ');
+  }
+
+  taskTitles(tasks: DeviceTask[]): string {
+    return tasks.map(t => t.title).join(' · ');
+  }
+
+  commit(d: RugixDevice): void {
+    const info = this.systemActions.find(a => a.action === 'commit');
+    if (info) {
+      this.runSystemAction(info, d);
+    }
+  }
+
+  runTask(d: RugixDevice, t: DeviceTask): void {
+    if (t.blocked) {
+      return;
+    }
+    if (t.kind === 'commit') {
+      this.commit(d);
+    } else if (t.kind === 'firmware') {
+      this.openInstall([d], 'system');
+    } else if (t.kind === 'app-update' && t.app) {
+      this.updateApp(d, t.app);
+    } else if (t.kind === 'app-start' && t.app) {
+      this.runAppAction(d, t.app, 'appStart', 'Start');
+    }
+  }
+
+  /** Quick update of one app to the version its release channel targets. */
+  updateApp(d: RugixDevice, a: RugixApp): void {
+    if (a.target) {
+      this.openInstall([d], 'app', {app: a.name, version: a.target});
+    }
+  }
+
   openInstall(devices: RugixDevice[], mode: 'system' | 'app', preselect?: { app: string; version: string }): void {
     devices = devices.filter(d => d.active && !this.jobLocked(d));
     if (!devices.length || !this.allowed('install')) {
@@ -1982,7 +2281,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.dialog.open<RugixInstallDialogComponent, RugixInstallDialogData, RugixInstallDialogResult>(
       RugixInstallDialogComponent, {
         data: {mode, devices, settings: this.settings, preselect,
-          targets: mode === 'system' ? Array.from(new Set(devices.map(d => d.target).filter((t): t is string => !!t))) : undefined},
+          targets: mode === 'system' ? Array.from(new Set(devices.map(d => d.target).filter((t): t is string => !!t))) : (preselect ? [preselect.version] : undefined)},
         autoFocus: false, restoreFocus: true, disableClose: true, maxWidth: '95vw'
       }).afterClosed().subscribe(result => {
       if (result?.failed?.length) {

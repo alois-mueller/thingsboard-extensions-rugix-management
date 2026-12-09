@@ -17,7 +17,8 @@ Everything below is what is still open, roughly in priority order.
 - [ ] Automatic commit after a health check, otherwise roll back into the spare slot.
 - [ ] Real ThingsBoard alarms / notifications through a rule chain (failed job, offline too long) – alerts exist only inside the widget today.
 - [ ] Groups / tags, filter by customer, site or device profile.
-- [ ] CSV export of the device table and the job list.
+- [x] Compliance report (PDF / CSV) of the fleet and per-device report with job log.
+- [ ] CSV export of the job list.
 - [ ] Deep links and saved filters.
 - [ ] Cancel a running job (if Rugix Admin supports it).
 - [ ] Per-device configuration editor, remote access / commands.

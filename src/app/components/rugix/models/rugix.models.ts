@@ -202,8 +202,11 @@ export function mergeRugixSettings(settings: Partial<RugixWidgetSettings> | unde
     sse: {...DEFAULT_RUGIX_SETTINGS.sse, ...(s.sse || {})},
     access: {...DEFAULT_RUGIX_SETTINGS.access, ...(s.access || {})},
     security: {...DEFAULT_RUGIX_SETTINGS.security, ...(s.security || {})},
-    channels: {...DEFAULT_RUGIX_SETTINGS.channels, ...(s.channels || {})},
-    appTargets: {...(s.appTargets || {})}
+    appTargets: {...(s.appTargets || {})},
+    // own channels replace the defaults (otherwise `stable` / `testing` would always show up as empty phantom channels)
+    channels: s.channels && Object.keys(s.channels).length ? {...s.channels} : {...DEFAULT_RUGIX_SETTINGS.channels},
+    defaultChannel: s.channels && Object.keys(s.channels).length && !Object.prototype.hasOwnProperty.call(s.channels, s.defaultChannel || DEFAULT_RUGIX_SETTINGS.defaultChannel)
+      ? Object.keys(s.channels)[0] : (s.defaultChannel || DEFAULT_RUGIX_SETTINGS.defaultChannel)
   };
 }
 
@@ -223,6 +226,9 @@ export interface RugixApp {
   name: string;
   /** Version of the app component of the active generation (from the components list). */
   version?: string;
+  /** Version the device's release channel targets for this app, and how the app compares to it. */
+  target?: string;
+  versionState?: 'current' | 'differs' | 'unknown';
   status?: any;
   generation?: number;
   orchestrator?: string;
@@ -272,6 +278,14 @@ export interface RugixComponentProblem {
   detail: any;
 }
 
+/** A warning or error of a device (listed on the details page and in the Overview alerts). */
+export interface RugixIssue {
+  severity: 'error' | 'warning';
+  category: string;
+  message: string;
+  ts?: number;
+}
+
 /** One managed Rugix device (= one row of the table). */
 export interface RugixDevice {
   id: string;
@@ -299,6 +313,10 @@ export interface RugixDevice {
   /** Edge OS version the channel targets and how the device compares to it. */
   target?: string;
   firmware?: 'current' | 'differs' | 'unknown';
+  /** Current warnings and errors, errors first (derived with the overview). */
+  issues?: RugixIssue[];
+  /** Number of apps whose version differs from the channel target. */
+  appsOutdated?: number;
   slots: RugixSlot[];
   components: any;
   componentList: RugixComponent[];

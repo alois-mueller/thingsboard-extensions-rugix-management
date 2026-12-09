@@ -20,7 +20,9 @@ import {
   RugixSystemAction,
   RugixWidgetSettings
 } from '../models/rugix.models';
-import { parseAppInfo, parseApps, parseJobEvent, parseMachineStat, uuidv4 } from '../models/rugix-parse';
+import { parseAppInfo, parseApps, parseJobEvent, parseMachineStat, sanitizeAppTargets, uuidv4 } from '../models/rugix-parse';
+
+interface AppTargets { [channel: string]: { [app: string]: string } }
 
 export interface RugixJobHandle {
   jobId: string;
@@ -166,18 +168,30 @@ export class RugixRpcService {
 
   /** Extract a job id from the heterogeneous response shapes the gateway can return. */
   static extractJobId(response: any): string | undefined {
-    if (typeof response === 'string' || typeof response === 'number') {
+    if (RugixRpcService.isJobId(response)) {
       return String(response);
     }
     const paths = ['result.value.job.id', 'result.value.jobId', 'result.value.id', 'result.job.id', 'result.jobId',
       'result.id', 'value.job.id', 'value.jobId', 'value.id', 'job.id', 'jobId', 'id', 'result.value', 'result'];
     for (const path of paths) {
       const v = path.split('.').reduce((o, k) => (o === null || o === undefined) ? undefined : o[k], response);
-      if (typeof v === 'string' || typeof v === 'number') {
+      if (RugixRpcService.isJobId(v)) {
         return String(v);
       }
     }
     return undefined;
+  }
+
+  /**
+   * A job id is a single token (UUID or number). Plain status texts like "ok" or "Success" and error messages
+   * (a gateway answer without `job.id`) must not be mistaken for one, otherwise the job dialog would wait forever.
+   */
+  static isJobId(v: any): boolean {
+    if (typeof v === 'number') {
+      return isFinite(v);
+    }
+    return typeof v === 'string' && /^[A-Za-z0-9_-]{8,}$/.test(v.trim())
+      && !/^(success|succeeded|accepted|started|queued|running|failed|failure|error|timeout|none|null|undefined|ok|true|false)$/i.test(v.trim());
   }
 
   private callForJob(settings: RugixWidgetSettings, device: RugixDevice, method: string, params: any,
@@ -244,7 +258,7 @@ export class RugixRpcService {
   }
 
   /** Channel configuration stored as tenant server attribute (`null` when not stored or not readable). */
-  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string; appTargets: { [channel: string]: { [app: string]: string } } } | null> {
+  loadChannelConfig(settings: RugixWidgetSettings, tenantId: string): Observable<{ channels: { [name: string]: string }; defaultChannel: string; appTargets: AppTargets } | null> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.getEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [settings.channelsAttribute], {ignoreLoading: true, ignoreErrors: true}).pipe(
       map(attrs => {
@@ -252,24 +266,14 @@ export class RugixRpcService {
         if (typeof v === 'string') {
           try { v = JSON.parse(v); } catch { v = null; }
         }
-        if (!(v && typeof v === 'object' && v.channels && typeof v.channels === 'object')) {
-          return null;
-        }
-        const appTargets: { [channel: string]: { [app: string]: string } } = {};
-        if (v.appTargets && typeof v.appTargets === 'object') {
-          for (const [ch, apps] of Object.entries<any>(v.appTargets)) {
-            if (apps && typeof apps === 'object') {
-              appTargets[ch] = Object.fromEntries(Object.entries<any>(apps).filter(([, ver]) => typeof ver === 'string' && ver));
-            }
-          }
-        }
-        return {channels: v.channels, defaultChannel: v.defaultChannel, appTargets};
+        return v && typeof v === 'object' && v.channels && typeof v.channels === 'object'
+          ? {channels: v.channels, defaultChannel: v.defaultChannel, appTargets: sanitizeAppTargets(v.appTargets)} : null;
       }),
       catchError(() => of(null))
     );
   }
 
-  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string; appTargets?: { [channel: string]: { [app: string]: string } } }): Observable<any> {
+  saveChannelConfig(settings: RugixWidgetSettings, tenantId: string, config: { channels: { [name: string]: string }; defaultChannel: string; appTargets?: AppTargets }): Observable<any> {
     const entityId = {entityType: EntityType.TENANT, id: tenantId} as EntityId;
     return this.attributeService.saveEntityAttributes(entityId, AttributeScope.SERVER_SCOPE, [{key: settings.channelsAttribute, value: config}]);
   }

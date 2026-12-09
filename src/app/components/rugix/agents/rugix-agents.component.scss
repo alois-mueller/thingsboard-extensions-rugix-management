@@ -1,7 +1,5 @@
 // Look & feel follows ThingsBoard's entity tables (Edge management > Agents):
 // 64px toolbar, 56px header row, 52px body rows, hairline dividers, rounded status chips.
-// Collapsed grid cell of a hidden device-table column (the track is 0 wide, the cell keeps its place in the grid)
-@mixin col-collapsed { visibility: hidden; padding: 0 !important; border: 0 !important; overflow: hidden; }
 
 :host {
   display: block;
@@ -54,11 +52,6 @@
     .count { font-size: 12px; padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, .08); letter-spacing: 0; }
     &:hover { background: rgba(0, 0, 0, .04); }
     &.active { color: var(--tb-primary-500, #305680); border-bottom-color: var(--tb-primary-500, #305680); .count { background: rgba(48, 86, 128, .14); } }
-  }
-
-  // columns switched off by the user
-  @each $c in os, group, channel, autocommit, state, api, job {
-    .main-table.off-#{$c} { --w-#{$c}: 0px; .col-#{$c} { @include col-collapsed; } }
   }
 
   // ---- fleet overview
@@ -211,11 +204,47 @@
   }
   .pk-secbox { display: flex; align-items: center; gap: 10px; margin: 12px 16px 0; padding: 10px 14px; border-radius: 6px; background: rgba(245, 158, 11, .14); color: #8a4b00; font-size: 14px; mat-icon { flex: none; } a { margin-left: 6px; color: inherit; font-weight: 500; } }
   .pk-desc { white-space: pre-wrap; font-size: 14px; line-height: 20px; }
-  .ch-sub { margin: 24px 24px 4px; font: 500 16px/24px Roboto, sans-serif; }
+  // the generic `.rugix-table td` rule (fixed row height, no padding, centered) comes later in the file, so this needs the extra class
+  .channels-table .ch-main-row td { border-bottom-color: transparent; }
+  .channels-table .ch-apps-row td { height: auto; padding: 0 12px 10px 12px; vertical-align: top; }
+  .ch-apps { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 520px;
+    font-size: 13px;
+    .ch-apps-title { display: flex; align-items: center; gap: 6px; padding: 0 12px 2px 0; font-size: 11px; font-weight: 600; letter-spacing: .04em;
+      text-transform: uppercase; color: rgba(0, 0, 0, .6);
+      mat-icon { font-size: 16px; width: 16px; height: 16px; line-height: 16px; } }
+    .ch-app { display: flex; align-items: center; gap: 12px; padding: 2px 8px 2px 0; min-height: 40px;
+      // the name column has the width of the channel name column above, so the version selects line up
+      b { flex: 0 0 112px; width: 112px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+      .ch-select { flex: 0 0 auto; width: 180px; } }
+    .sub { padding: 2px 0; color: rgba(0, 0, 0, .55); }
+    .ch-app-add { display: block; width: 180px; margin: 4px 0 0; } }
+  .rugix-table.apps-table .w-actions { width: 104px; }
+  .apps-table .app-update { color: #ef6c00; }
+  .apps-table td.nowrap .pill { margin-left: 8px; }
+  .task-count { display: inline-block; flex: none; min-width: 16px; padding: 0 5px; border-radius: 2px; background: #546e7a; color: #fff; font-size: 10px; font-weight: 500; line-height: 16px; text-align: center; vertical-align: middle; }
+  .name .task-count { margin-left: 8px; }
+  // neutral blue-grey box (warnings and errors have their own colors)
+  .tasks-card { margin: 12px 24px 0; padding: 10px 16px; border-radius: 4px; background: rgba(84, 110, 122, .12); color: rgba(0, 0, 0, .8);
+    &.idle { background: rgba(0, 0, 0, .05); color: rgba(0, 0, 0, .65); }
+    .tasks-head { display: flex; align-items: center; gap: 8px; padding: 0 0 4px; font-size: 14px; font-weight: 500;
+      mat-icon { font-size: 20px; width: 20px; height: 20px; line-height: 20px; } }
+    .task-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; flex-wrap: wrap;
+      .task-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; line-height: 20px; font-size: 14px; .sub { font-size: 12px; opacity: .85; } }
+      button { flex: none; } }
+    .task-empty { padding: 2px 0; font-size: 13px; } }
+  // warnings and errors of a device
+  .issues-box { margin: 12px 24px 0; padding: 6px 16px; border-radius: 4px; background: rgba(245, 158, 11, .1);
+    &.has-error { background: rgba(209, 39, 48, .07); }
+    .issue-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; line-height: 20px; }
+    .issue-icon { flex: none; font-size: 20px; width: 20px; height: 20px; line-height: 20px; &.error { color: #d12730; } &.warning { color: #ef6c00; } }
+    .issue-cat { flex: none; min-width: 96px; font-size: 14px; font-weight: 500; } // same as .tasks-head
+    .issue-msg { flex: 1 1 0; min-width: 0; color: rgba(0, 0, 0, .87); }
+    .issue-time { flex: none; font-size: 12px; color: rgba(0, 0, 0, .55); } }
   .ch-add { display: flex; align-items: center; gap: 12px; padding: 16px 24px; .ch-err { font-size: 12px; color: #d12730; } }
   .warn-icon.fw-icon { display: inline-block; color: #ef6c00; }
-  .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #ef6c00; }
-  .warn-icon.warn-all { display: inline-block; color: #ef6c00; }
+  .rugix-filters .fchip mat-icon.fw-chip { width: 16px; height: 16px; font-size: 16px; line-height: 16px; margin-right: 4px; color: #546e7a; }
+  .warn-icon.commit-icon { display: inline-block; color: #ef6c00; }
+  .warn-icon.issue-icon { display: inline-block; &.error { color: #d12730; } &.warning { color: #ef6c00; } }
 
   .w-exp { width: 36px; padding-right: 0 !important; mat-icon { color: rgba(0, 0, 0, .54); vertical-align: middle; } }
   .job-row { cursor: pointer; &.open td { border-bottom-color: transparent; } }
@@ -244,23 +273,18 @@
 
   .empty.small { padding: 4px 0; font-size: 12px; }
 
-  // The device table is a CSS grid: the column set per widget width is defined once (--rugix-cols), so the columns
-  // keep their positions and widths from page to page and share extra space evenly (fr units with minimums).
+  // The device table uses flex rows: every column has the same flex-grow and minimum width in all rows, so the columns
+  // stay aligned from page to page and share extra space evenly, for any set of visible columns.
   .main-table {
     display: block;
     width: 100%;
-    // One track variable per column: a column the user switched off (.off-*) or the widget width drops gets a 0 wide
-    // track and its cells are collapsed (they stay in the grid, so the other cells keep their places).
-    --w-chk: 48px; --w-dev: minmax(160px, 2.4fr); --w-conn: minmax(104px, 1.2fr); --w-os: minmax(80px, 1fr);
-    --w-group: minmax(110px, 1.1fr); --w-channel: minmax(144px, 1fr); --w-autocommit: minmax(96px, .9fr);
-    --w-state: minmax(80px, .9fr); --w-api: minmax(76px, .8fr); --w-job: minmax(120px, 1.5fr); --w-act: 56px;
-    --rugix-cols: var(--w-chk) var(--w-dev) var(--w-conn) var(--w-os) var(--w-group) var(--w-channel) var(--w-autocommit) var(--w-state) var(--w-api) var(--w-job) var(--w-act);
 
     thead, tbody { display: block; }
-    tr { display: grid; grid-template-columns: var(--rugix-cols); }
+    tr { display: flex; }
     th, td {
+      flex: 1 1 0;
       width: auto !important;
-      min-width: 0;
+      min-width: 96px;
       box-sizing: border-box;
       overflow: hidden;
     }
@@ -275,7 +299,14 @@
     td > * { max-width: 100%; }
     td.w-check { align-items: flex-start; }
     td.w-actions { align-items: flex-end; overflow: visible; padding-left: 0; padding-right: 4px; }
-    td.empty { grid-column: 1 / -1; display: block; }
+    th.w-check, td.w-check { flex: 0 0 48px; min-width: 48px; }
+    th.c-dev, td.c-dev { flex: 2.4 1 0; min-width: 160px; }
+    th.w-status { flex: 1.2 1 0; min-width: 104px; }
+    th.c-job, td.c-job { flex: 1.5 1 0; min-width: 120px; }
+    th.c-group, td.c-group { min-width: 124px; }
+    th.c-flow, td.c-flow { min-width: 128px; }
+    th.w-actions, td.w-actions { flex: 0 0 56px; min-width: 56px; }
+    td.empty { flex: 1 1 100%; display: block; }
     .device-text .name { display: flex; align-items: center; min-width: 0; }
     .device-text .name-text, .device-text .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
     .device-text .name .warn-icon { flex: none; }
@@ -475,9 +506,16 @@
     font-weight: 500;
 
     .dot { width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; }
+    .conn-icon { flex: none; width: 18px; height: 18px; font-size: 18px; line-height: 18px; margin-right: 6px; }
     &.online { color: #2e7d32; }
     &.offline { color: rgba(0, 0, 0, .6); }
+    &.healthy { color: #2e7d32; }
+    &.warning { color: #ef6c00; }
+    &.error { color: #d12730; }
+    &.unknown { color: rgba(0, 0, 0, .6); }
   }
+  .col-btn.active { color: #305680; }
+  .col-menu-title { padding: 8px 16px 4px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: rgba(0, 0, 0, .6); }
 
   // TB-style status chip (.status in entity tables)
   .chip {
@@ -508,7 +546,7 @@
 
     &.ok { color: #146c2e; background: rgba(25, 128, 56, .08); }
     &.err { color: #b3202a; background: rgba(209, 39, 48, .08); }
-    &.warn { color: #b45309; background: rgba(245, 158, 11, .14); margin-left: 8px; }
+    &.warn { color: #b45309; background: rgba(245, 158, 11, .14); }
   }
 
   .rugix-toolbar { flex: none; }
@@ -698,7 +736,7 @@
   }
 
   // keep the 'commit pending' pill next to the group name instead of wrapping below it
-  td.col-group { white-space: nowrap; }
+  td.c-group { white-space: nowrap; }
 
   .stats-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .range { display: inline-flex; border: 1px solid rgba(0, 0, 0, .2); border-radius: 4px; overflow: hidden;
@@ -833,27 +871,33 @@
 @container rugix (max-width: 1000px) {
   :host .sub.job-active { display: block; }
   :host .sub.dev-name.has-job { display: none; }
-  :host .main-table { --w-api: 0px; --w-job: 0px; --w-channel: minmax(130px, 1fr); --w-state: minmax(72px, .9fr); }
-  :host .main-table .col-api, :host .main-table .col-job { @include col-collapsed; }
+  :host .c-l1 { display: none; }
+  :host .main-table .c-l1 { display: none; }
 }
 
 @container rugix (max-width: 800px) {
-  :host .main-table { --w-channel: 0px; --w-autocommit: 0px; --w-state: 0px; --w-dev: minmax(150px, 2.4fr); }
-  :host .main-table .col-channel, :host .main-table .col-autocommit, :host .main-table .col-state { @include col-collapsed; }
+  :host .c-l2 { display: none; }
+  :host .main-table .c-l2 { display: none; }
 }
 
 // Priority when space gets tight: Status + Edge OS stay, then Active group; the 'commit pending' state
 // moves into a small icon next to the device name once the active group column is hidden.
 @container rugix (max-width: 560px) {
-  :host .main-table { --w-group: 0px; --w-chk: 36px; --w-dev: minmax(88px, 2.4fr); --w-conn: minmax(78px, 1.2fr); --w-os: minmax(58px, 1fr); --w-act: 52px; }
-  :host .main-table .col-group { @include col-collapsed; }
+  :host .c-l3 { display: none; }
+  :host .main-table .c-l3 { display: none; }
+  :host .main-table th, :host .main-table td { min-width: 70px; }
+  :host .main-table th.w-check, :host .main-table td.w-check { flex-basis: 36px; min-width: 36px; }
+  :host .main-table th.c-dev, :host .main-table td.c-dev { min-width: 88px; }
+  :host .main-table th.w-status { min-width: 78px; }
+  :host .main-table th.w-actions, :host .main-table td.w-actions { flex-basis: 52px; min-width: 52px; }
+  :host .rugix-toolbar .mat-mdc-icon-button.mat-mdc-button-base { width: 36px; height: 36px; padding: 6px; }
+  :host .rugix-toolbar .upg-outdated { min-width: 40px; padding: 0 8px; }
   :host .warn-icon { display: inline-block; }
 }
 
 // very narrow widgets (phones from 320 px): the Edge OS column gives way, the version is in the details panel
 @container rugix (max-width: 330px) {
-  :host .main-table { --w-os: 0px; }
-  :host .main-table .col-os { @include col-collapsed; }
+  :host .main-table .c-os { display: none; }
 }
 
 @container rugix (max-width: 900px) {
@@ -864,7 +908,7 @@
 @container rugix (min-width: 1251px) {
   :host .qa-inline { display: inline; }
   :host .qa-menu { display: none; }
-  :host .main-table { --w-dev: minmax(180px, 2.4fr); --w-conn: minmax(112px, 1.2fr); --w-os: minmax(88px, 1fr); --w-group: minmax(124px, 1.1fr); --w-job: minmax(136px, 1.5fr); --w-act: 232px; }
+  :host .main-table th.w-actions, :host .main-table td.w-actions { flex-basis: 232px; min-width: 232px; }
 }
 
 @container rugix (max-width: 900px) {
@@ -917,6 +961,15 @@
   :host .ch-select { width: 130px; }
   :host .channels-table th:nth-child(4), :host .channels-table td:nth-child(4) { display: none; }
   :host .channels-table .ch-input { width: 104px; }
+  :host .ch-apps { max-width: none; margin-left: 0; }
+  :host .ch-apps .ch-app .ch-select { width: 130px; }
+  :host .ch-apps .ch-app b { flex-basis: 84px; width: 84px; }
+  // version hint below the version instead of next to it, so the apps table keeps its width
+  :host .apps-table td.nowrap .pill { display: flex; width: fit-content; margin: 4px 0 0; }
+  :host .issues-box .issue-row { flex-wrap: wrap; row-gap: 0; }
+  :host .issues-box .issue-cat { min-width: 0; }
+  :host .issues-box .issue-msg { flex: 1 1 100%; padding-left: 30px; }
+  :host .issues-box .issue-time { padding-left: 30px; }
   :host .ch-add { padding: 16px; flex-wrap: wrap; }
   :host .rugix-title { font-size: 18px; padding-right: 8px; }
   :host .rugix-toolbar .t-pre { display: none; }

@@ -55,9 +55,9 @@
     }
     </ng-template>
 
-    @if (isSystem) {
+    @if (showVersions) {
       <div class="rugix-transition version" [class.change]="fromLabel !== toLabel">
-        <span class="caption">Edge OS</span>
+        <span class="caption">{{ isSystem ? 'Edge OS' : data.preselect?.app }}</span>
         <span class="slot" [matTooltip]="fromTooltip" matTooltipPosition="above">{{ fromLabel }}</span>
         <svg class="tr-arrow" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="slot">{{ toLabel }}</span>
@@ -80,7 +80,7 @@
     @if (advancedOpen) {
       <div class="rugix-advanced">
         @if (fixedMode) {
-          <div class="rugix-section-title">Firmware package</div>
+          <div class="rugix-section-title">{{ isSystem ? 'Firmware package' : 'App package' }}</div>
           <ng-container *ngTemplateOutlet="pkgSelect"></ng-container>
         }
         @if (isSystem) {
