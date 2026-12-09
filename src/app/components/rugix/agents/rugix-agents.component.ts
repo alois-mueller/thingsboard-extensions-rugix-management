@@ -1201,6 +1201,8 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   chDefault = '';
   chDirty = false;
   chSaving = false;
+  /** The Channels view is read-only until the Edit button is pressed. */
+  chEditing = false;
   /** Where the effective channel configuration comes from. */
   chSource: 'tenant' | 'widget' = 'widget';
 
@@ -1253,6 +1255,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.computeOverview();
     this.cd.markForCheck();
     this.ctx.detectChanges();
+  }
+
+  cancelChannelEdit(): void {
+    this.chEditing = false;
+    this.resetDraft();
   }
 
   resetDraft(): void {
@@ -1369,6 +1376,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
         this.settings.defaultChannel = this.chDefault;
         this.chSource = 'tenant';
         this.chSaving = false;
+        this.chEditing = false;
         this.resetDraft();
         this.refreshFirmware();
       },

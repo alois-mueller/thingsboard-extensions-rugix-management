@@ -113,9 +113,13 @@
       <span class="audit-hint fleet-hint">{{ chDraft.length }} {{ chDraft.length === 1 ? 'channel' : 'channels' }}</span>
       <span class="flex-1"></span>
       @if (canEditChannels) {
-        <button mat-flat-button color="primary" type="button" (click)="openAddChannel()" aria-label="Add channel"><mat-icon>add</mat-icon><span class="lbl">Add channel</span></button>
-        <button mat-button type="button" [disabled]="!chDirty || chSaving" (click)="resetDraft()">Discard</button>
-        <button mat-flat-button color="primary" type="button" [disabled]="!chDirty || !chValid || chSaving" (click)="saveChannels()"><mat-icon>save</mat-icon>Save</button>
+        @if (chEditing) {
+          <button mat-flat-button color="primary" type="button" (click)="openAddChannel()" aria-label="Add channel"><mat-icon>add</mat-icon><span class="lbl">Add channel</span></button>
+          <button mat-button type="button" [disabled]="chSaving" (click)="cancelChannelEdit()">Cancel</button>
+          <button mat-flat-button color="primary" type="button" [disabled]="!chDirty || !chValid || chSaving" (click)="saveChannels()"><mat-icon>save</mat-icon>Save</button>
+        } @else {
+          <button mat-flat-button color="primary" type="button" (click)="chEditing = true" aria-label="Edit channels"><mat-icon>edit</mat-icon><span class="lbl">Edit</span></button>
+        }
       }
     </div>
     <div class="rugix-table-wrap" tabindex="0">
@@ -134,16 +138,16 @@
               <button type="button" class="link-btn ch-name" (click)="selectChannel(c.name)" [attr.aria-label]="'Details of channel ' + c.name" matTooltip="Show channel details"><mat-icon>alt_route</mat-icon><b>{{ c.name }}</b></button>
               @if (chDefault === c.name) { <span class="ch-badge">Default</span> }
               <span class="flex-1"></span>
-              @if (chDefault !== c.name && canEditChannels) {
+              @if (chDefault !== c.name && chEditing) {
                 <button mat-button type="button" class="ch-mk" (click)="chDefault = c.name; chDirty = true" [attr.aria-label]="'Make ' + c.name + ' the default channel'">Make default</button>
               }
-              @if (canEditChannels) {
+              @if (chEditing) {
                 <button mat-icon-button type="button" [disabled]="channelUsedBy(c.name) > 0 || chDraft.length < 2" (click)="removeChannel(c.name)" [matTooltip]="channelUsedBy(c.name) > 0 ? 'In use by ' + channelUsedBy(c.name) + ' devices' : 'Remove channel'" [attr.aria-label]="'Remove channel ' + c.name"><mat-icon>delete</mat-icon></button>
               }
             </header>
             <div class="ch-field">
               <span class="ch-label">Edge OS target</span>
-              @if (canEditChannels) {
+              @if (chEditing) {
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
                   <mat-select [(ngModel)]="c.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + c.name" placeholder="No target" [name]="'v-' + c.name">
                     <mat-option value="">No target</mat-option>
@@ -171,7 +175,7 @@
               @for (r of appRows(c.name); track r.app) {
                 <span class="ch-app">
                   <b [matTooltip]="r.app" matTooltipShowDelay="400">{{ r.app }}</b>
-                  @if (canEditChannels) {
+                  @if (chEditing) {
                     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
                       <mat-select [(ngModel)]="r.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + r.app + ' in ' + c.name" placeholder="No target" [name]="'a-' + c.name + '-' + r.app">
                         <mat-option value="">No target</mat-option>
@@ -187,7 +191,7 @@
               } @empty {
                 <span class="sub">No app targets – apps are not checked against this channel.</span>
               }
-              @if (canEditChannels && appChoices(c.name).length) {
+              @if (chEditing && appChoices(c.name).length) {
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select ch-app-add">
                   <mat-select (selectionChange)="addAppTarget(c.name, $event.value); $event.source.value = null" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app target">
                     @for (n of appChoices(c.name); track n) { <mat-option [value]="n">{{ n }}</mat-option> }

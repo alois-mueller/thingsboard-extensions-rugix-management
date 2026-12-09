@@ -220,7 +220,7 @@
       .ch-mk { flex: none; font-size: 13px; color: rgba(0, 0, 0, .6); } }
     .ch-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: rgba(0, 0, 0, .6);
       mat-icon { width: 16px; height: 16px; font-size: 16px; line-height: 16px; } }
-    .ch-field { display: flex; flex-direction: column; gap: 6px; .ch-select { width: 100%; } }
+    .ch-field { display: flex; flex-direction: column; gap: 6px; .ch-select { width: 100%; } > b { font-size: 16px; font-weight: 500; line-height: 24px; } }
     .ch-stats { display: flex; flex-direction: column; gap: 8px;
       .ch-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, .08);
         span { flex: 1 1 0; min-width: 0; flex-basis: 0; } .ok { background: #198038; } .warn { background: #ef6c00; } .rest { background: #bdbdbd; } }
@@ -232,7 +232,8 @@
       .ch-label { margin-bottom: 4px; }
       .ch-app { display: flex; align-items: center; gap: 8px; min-height: 44px;
         b { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-        .ch-select { flex: 0 0 150px; width: 150px; } }
+        .ch-select { flex: 0 0 150px; width: 150px; }
+        > span:last-child:not(.sub) { flex: none; font: 13px/20px 'Roboto Mono', monospace; } }
       .sub { padding: 2px 0 6px; color: rgba(0, 0, 0, .55); }
       .ch-app-add { display: block; width: 100%; margin-top: 4px; } }
   }

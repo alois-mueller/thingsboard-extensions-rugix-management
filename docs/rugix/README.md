@@ -62,7 +62,7 @@ The Apps tab generations list needs the `appInfo` RPC (see connector table); ins
 (`root_cert`, `http_max_retries`, …) to the existing install RPCs.
 
 ### Release channels
-Each device follows a release channel (e.g. `stable`, `testing`) that targets an Edge OS version. Channels are edited in the **Channels** view (name, target version, default channel, devices per channel / up to date / update available) and stored as the **tenant server attribute** `rugix.channels`, so they are shared by all dashboards and widgets of the tenant:
+Each device follows a release channel (e.g. `stable`, `testing`) that targets an Edge OS version. The **Channels** view shows one card per channel (target, device status bar, app targets; a click opens the details panel with package details and the devices filtered by all / up to date / update available) and is read-only until a tenant administrator presses **Edit**; there channels are edited (name, target version, default channel, devices per channel / up to date / update available) and stored as the **tenant server attribute** `rugix.channels`, so they are shared by all dashboards and widgets of the tenant:
 
 ```json
 {"channels": {"stable": "0.5.0", "testing": "0.5.2-rc1"}, "defaultChannel": "stable",
