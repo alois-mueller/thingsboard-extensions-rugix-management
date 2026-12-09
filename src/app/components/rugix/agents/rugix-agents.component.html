@@ -126,72 +126,78 @@
           Channels are managed by tenant administrators.
         }
       </p>
-      <table class="rugix-table channels-table">
-        <thead><tr><th>Channel</th><th>Target version</th><th>Devices</th><th>Up to date</th><th>Update available</th><th class="w-actions">Default</th><th class="w-actions"><span class="sr-only">Actions</span></th></tr></thead>
-        <tbody>
-          @for (c of chDraft; track c.name) {
-            <tr class="static-row ch-main-row" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
-              <td><button type="button" class="link-btn ch-name" (click)="selectChannel(c.name)" [attr.aria-label]="'Details of channel ' + c.name" matTooltip="Show channel details"><b>{{ c.name }}</b></button></td>
-              <td>
-                @if (canEditChannels) {
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
-                    <mat-select [(ngModel)]="c.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + c.name" placeholder="No target" [name]="'v-' + c.name">
-                      <mat-option value="">No target</mat-option>
-                      @for (v of versionOptions(c.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
-                    </mat-select>
-                  </mat-form-field>
-                } @else {
-                  {{ c.version || '—' }}
+      <div class="ch-cards">
+        @for (c of chDraft; track c.name) {
+          @let st = channelStats(c.name);
+          <section class="ch-card" role="presentation" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
+            <header class="ch-head">
+              <button type="button" class="link-btn ch-name" (click)="selectChannel(c.name)" [attr.aria-label]="'Details of channel ' + c.name" matTooltip="Show channel details"><mat-icon>alt_route</mat-icon><b>{{ c.name }}</b></button>
+              @if (chDefault === c.name) { <span class="ch-badge">Default</span> }
+              <span class="flex-1"></span>
+              @if (chDefault !== c.name && canEditChannels) {
+                <button mat-button type="button" class="ch-mk" (click)="chDefault = c.name; chDirty = true" [attr.aria-label]="'Make ' + c.name + ' the default channel'">Make default</button>
+              }
+              @if (canEditChannels) {
+                <button mat-icon-button type="button" [disabled]="channelUsedBy(c.name) > 0 || chDraft.length < 2" (click)="removeChannel(c.name)" [matTooltip]="channelUsedBy(c.name) > 0 ? 'In use by ' + channelUsedBy(c.name) + ' devices' : 'Remove channel'" [attr.aria-label]="'Remove channel ' + c.name"><mat-icon>delete</mat-icon></button>
+              }
+            </header>
+            <div class="ch-field">
+              <span class="ch-label">Edge OS target</span>
+              @if (canEditChannels) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
+                  <mat-select [(ngModel)]="c.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + c.name" placeholder="No target" [name]="'v-' + c.name">
+                    <mat-option value="">No target</mat-option>
+                    @for (v of versionOptions(c.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+              } @else {
+                <b>{{ c.version || '—' }}</b>
+              }
+            </div>
+            <div class="ch-stats" [attr.aria-label]="st.devices + ' devices, ' + st.current + ' up to date, ' + st.outdated + ' with update available'">
+              <div class="ch-bar" aria-hidden="true">
+                @if (st.devices) {
+                  <span class="ok" [style.flex-grow]="st.current"></span><span class="warn" [style.flex-grow]="st.outdated"></span><span class="rest" [style.flex-grow]="st.devices - st.current - st.outdated"></span>
                 }
-              </td>
-              <td>{{ channelStats(c.name).devices }}</td>
-              <td>{{ channelStats(c.name).current }}</td>
-              <td><span [class.fw-out]="channelStats(c.name).outdated">{{ channelStats(c.name).outdated }}</span></td>
-              <td class="w-actions">
-                <button mat-icon-button type="button" [disabled]="!canEditChannels" (click)="chDefault = c.name; chDirty = true" [matTooltip]="chDefault === c.name ? 'Default channel' : 'Make default channel'" [attr.aria-label]="'Make ' + c.name + ' the default channel'"><mat-icon>{{ chDefault === c.name ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon></button>
-              </td>
-              <td class="w-actions">
-                @if (canEditChannels) {
-                  <button mat-icon-button type="button" [disabled]="channelUsedBy(c.name) > 0 || chDraft.length < 2" (click)="removeChannel(c.name)" [matTooltip]="channelUsedBy(c.name) > 0 ? 'In use by ' + channelUsedBy(c.name) + ' devices' : 'Remove channel'" [attr.aria-label]="'Remove channel ' + c.name"><mat-icon>delete</mat-icon></button>
-                }
-              </td>
-            </tr>
-            <tr class="static-row ch-apps-row" [class.selected]="selectedChannel === c.name" (click)="onChannelRow($event, c.name)">
-              <td colspan="7">
-                <div class="ch-apps">
-                  <span class="ch-apps-title"><mat-icon>apps</mat-icon>App targets</span>
-                  @for (r of appRows(c.name); track r.app) {
-                    <span class="ch-app">
-                      <b>{{ r.app }}</b>
-                      @if (canEditChannels) {
-                        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
-                          <mat-select [(ngModel)]="r.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + r.app + ' in ' + c.name" placeholder="No target" [name]="'a-' + c.name + '-' + r.app">
-                            <mat-option value="">No target</mat-option>
-                            @for (v of appVersionOptions(r.app, r.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
-                            @empty { <mat-option disabled>No versions known for this app</mat-option> }
-                          </mat-select>
-                        </mat-form-field>
-                        <button mat-icon-button type="button" (click)="removeAppTarget(r)" [attr.aria-label]="'Remove target of ' + r.app + ' in ' + c.name" matTooltip="Remove"><mat-icon>close</mat-icon></button>
-                      } @else {
-                        <span>{{ r.version || '—' }}</span>
-                      }
-                    </span>
-                  } @empty {
-                    <span class="sub">No app targets – apps are not checked against this channel.</span>
-                  }
-                  @if (canEditChannels && appChoices(c.name).length) {
-                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select ch-app-add">
-                      <mat-select (selectionChange)="addAppTarget(c.name, $event.value); $event.source.value = null" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app">
-                        @for (n of appChoices(c.name); track n) { <mat-option [value]="n">{{ n }}</mat-option> }
+              </div>
+              <div class="ch-legend">
+                <span><b>{{ st.devices }}</b> {{ st.devices === 1 ? 'device' : 'devices' }}</span>
+                <span><i class="dot ok"></i><b>{{ st.current }}</b> up to date</span>
+                <span [class.fw-out]="st.outdated"><i class="dot warn"></i><b>{{ st.outdated }}</b> update available</span>
+              </div>
+            </div>
+            <div class="ch-apps">
+              <span class="ch-label"><mat-icon>apps</mat-icon>App targets</span>
+              @for (r of appRows(c.name); track r.app) {
+                <span class="ch-app">
+                  <b [matTooltip]="r.app" matTooltipShowDelay="400">{{ r.app }}</b>
+                  @if (canEditChannels) {
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select">
+                      <mat-select [(ngModel)]="r.version" (ngModelChange)="chDirty = true" [attr.aria-label]="'Target version of ' + r.app + ' in ' + c.name" placeholder="No target" [name]="'a-' + c.name + '-' + r.app">
+                        <mat-option value="">No target</mat-option>
+                        @for (v of appVersionOptions(r.app, r.version); track v) { <mat-option [value]="v">{{ v }}</mat-option> }
+                        @empty { <mat-option disabled>No versions known for this app</mat-option> }
                       </mat-select>
                     </mat-form-field>
+                    <button mat-icon-button type="button" (click)="removeAppTarget(r)" [attr.aria-label]="'Remove target of ' + r.app + ' in ' + c.name" matTooltip="Remove"><mat-icon>close</mat-icon></button>
+                  } @else {
+                    <span>{{ r.version || '—' }}</span>
                   }
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+                </span>
+              } @empty {
+                <span class="sub">No app targets – apps are not checked against this channel.</span>
+              }
+              @if (canEditChannels && appChoices(c.name).length) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ch-select ch-app-add">
+                  <mat-select (selectionChange)="addAppTarget(c.name, $event.value); $event.source.value = null" [attr.aria-label]="'Add app target to ' + c.name" placeholder="Add app target">
+                    @for (n of appChoices(c.name); track n) { <mat-option [value]="n">{{ n }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+              }
+            </div>
+          </section>
+        }
+      </div>
     </div>
   }
 
