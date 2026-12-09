@@ -1,7 +1,9 @@
-# Rugix management extension
+# Fleet management extension for Rugix devices
 
 Widget `tb-rugix-agents` – manage [Rugix](https://github.com/rugix) devices from ThingsBoard, modelled after
 **Edge management → Agents** of ThingsBoard 4.4 (entity table, details panel with tabs, action dialogs with job progress).
+
+> **Trademarks:** Rugix is a trademark of Silitics GmbH. This extension is an independent project that works with Rugix; it is not affiliated with, endorsed or maintained by Silitics GmbH. The widget deliberately carries its own name and logo (see the [Rugix trademark policy](https://rugix.org/legal/trademark-policy/)). Revolution Pi is a trademark of KUNBUS GmbH; its logo only marks Revolution Pi devices.
 
 ```
 widget ──RPC──▶ ThingsBoard ──▶ TB IoT Gateway (request connector) ──▶ Rugix Admin REST API
@@ -56,7 +58,7 @@ Widget settings (JSON, all optional) allow renaming RPC methods and data keys, s
 [`rugix.models.ts`](../../src/app/components/rugix/models/rugix.models.ts).
 
 ### Settings
-Widget settings (JSON, all optional): `title` (default "Rugix Devices"), `defaultView` (`overview` | `devices` | `jobs`), `defaultPageSize`,
+Widget settings (JSON, all optional): `title` (default "Devices"), `defaultView` (`overview` | `devices` | `jobs`), `defaultPageSize`,
 `access` (see below), RPC method names (`rpc.*`, incl. `appInfo`, `getApps`), data keys (`keys.*`), SSE options.
 The Apps tab generations list needs the `appInfo` RPC (see connector table); install options are passed as query string
 (`root_cert`, `http_max_retries`, …) to the existing install RPCs.
