@@ -1199,6 +1199,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   chApps: { channel: string; app: string; version: string }[] = [];
   chDefault = '';
   chNew = '';
+  addingChannel = false;
+
+  toggleAddChannel(): void {
+    this.addingChannel = !this.addingChannel;
+    if (this.addingChannel) {
+      setTimeout(() => (this.host.nativeElement.querySelector('.ch-add .ch-input') as HTMLInputElement | null)?.focus());
+    }
+  }
   chDirty = false;
   chSaving = false;
   /** Where the effective channel configuration comes from. */
@@ -1281,6 +1289,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.chDraft = [...this.chDraft, {name, version: ''}];
     if (!this.chDefault) { this.chDefault = name; }
     this.chNew = '';
+    this.addingChannel = false;
     this.chDirty = true;
   }
 
