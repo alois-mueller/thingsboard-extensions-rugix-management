@@ -285,6 +285,14 @@
       <button mat-icon-button type="button" class="search-toggle" (click)="toggleSearch()" matTooltip="Search" aria-label="Search">
         <mat-icon>{{ searchOpen ? 'close' : 'search' }}</mat-icon>
       </button>
+      <button mat-icon-button type="button" class="col-btn" [class.active]="columnsCustomized" matTooltip="Select columns" aria-label="Select columns" [matMenuTriggerFor]="columnsMenu"><mat-icon>view_column</mat-icon></button>
+      <mat-menu #columnsMenu="matMenu" class="rugix-columns-menu">
+        <div class="col-menu-title">Columns</div>
+        @for (c of tableColumns; track c.key) {
+          <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="col(c.key)" (click)="toggleCol(c.key); $event.stopPropagation()"><mat-icon>{{ col(c.key) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ c.label }}</button>
+        }
+        <button mat-menu-item type="button" [disabled]="!columnsCustomized" (click)="resetCols(); $event.stopPropagation()"><mat-icon>restart_alt</mat-icon>Reset</button>
+      </mat-menu>
       <button mat-icon-button type="button" [disabled]="!filtered.length" matTooltip="Export compliance report" aria-label="Export compliance report" [matMenuTriggerFor]="exportMenu"><mat-icon>download</mat-icon></button>
       <mat-menu #exportMenu="matMenu">
         <button mat-menu-item (click)="exportCompliance('pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF report</button>
@@ -327,13 +335,30 @@
         <tr>
           <th class="w-check"><mat-checkbox [checked]="allChecked" (change)="toggleAll(); releaseFocus()" aria-label="Select all devices on this page"></mat-checkbox></th>
           <th class="sortable c-dev" [class.sorted]="sortKey === 'name'" tabindex="0" role="button" (click)="sortBy('name')" (keydown.enter)="sortBy('name')">Device<mat-icon class="sort-icon">{{ sortKey === 'name' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          @if (col('connection')) {
           <th class="sortable w-status" [class.sorted]="sortKey === 'status'" tabindex="0" role="button" (click)="sortBy('status')" (keydown.enter)="sortBy('status')">Connection<mat-icon class="sort-icon">{{ sortKey === 'status' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('health')) {
+          <th class="sortable w-health" [class.sorted]="sortKey === 'health'" tabindex="0" role="button" (click)="sortBy('health')" (keydown.enter)="sortBy('health')">Health<mat-icon class="sort-icon">{{ sortKey === 'health' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('os')) {
           <th class="sortable c-os" [class.sorted]="sortKey === 'os'" tabindex="0" role="button" (click)="sortBy('os')" (keydown.enter)="sortBy('os')">Edge OS<mat-icon class="sort-icon">{{ sortKey === 'os' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('group')) {
           <th class="sortable c-l3 c-group" [class.sorted]="sortKey === 'group'" tabindex="0" role="button" (click)="sortBy('group')" (keydown.enter)="sortBy('group')">Active / default<mat-icon class="sort-icon">{{ sortKey === 'group' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('channel')) {
           <th class="sortable c-l2 c-flow" [class.sorted]="sortKey === 'channel'" tabindex="0" role="button" (click)="sortBy('channel')" (keydown.enter)="sortBy('channel')">Release channel<mat-icon class="sort-icon">{{ sortKey === 'channel' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('state')) {
           <th class="sortable c-l2 c-state" [class.sorted]="sortKey === 'state'" tabindex="0" role="button" (click)="sortBy('state')" (keydown.enter)="sortBy('state')">State<mat-icon class="sort-icon">{{ sortKey === 'state' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('api')) {
           <th class="sortable c-l1 c-api" [class.sorted]="sortKey === 'api'" tabindex="0" role="button" (click)="sortBy('api')" (keydown.enter)="sortBy('api')">Rugix API<mat-icon class="sort-icon">{{ sortKey === 'api' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
+          @if (col('job')) {
           <th class="sortable c-l1 c-job" [class.sorted]="sortKey === 'job'" tabindex="0" role="button" (click)="sortBy('job')" (keydown.enter)="sortBy('job')">Last job<mat-icon class="sort-icon">{{ sortKey === 'job' && sortDir === 'desc' ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></th>
+          }
           <th class="w-actions"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
@@ -343,7 +368,7 @@
             <td class="w-check" (click)="$event.stopPropagation()">
               <mat-checkbox [checked]="checked.has(d.id)" (change)="toggle(d); releaseFocus()" [aria-label]="'Select ' + (d.label || d.name)"></mat-checkbox>
             </td>
-            <td>
+            <td class="c-dev">
               <div class="device">
                 @if (isRevPi(d)) { <img class="device-icon" [src]="revpiIcon" alt="Revolution Pi" matTooltip="Revolution Pi"> }
                 <div class="device-text">
@@ -360,20 +385,38 @@
                 </div>
               </div>
             </td>
+            @if (col('connection')) {
             <td>
               <span class="status" [class]="statusClass(d)" [matTooltip]="d.active ? (d.stateSince ? 'Online since ' + fmt(d.stateSince) : '') : (d.lastSeen ? 'Offline since ' + fmt(d.lastSeen) : '')" matTooltipPosition="above" matTooltipClass="rugix-tip"><span class="dot"></span><span class="st-text">{{ d.active ? 'Online' : 'Offline' }}</span></span>
               @if (!d.active && d.lastSeen) { <div class="sub">{{ ago(d.lastSeen) }}</div> }
             </td>
+            }
+            @if (col('health')) {
+            <td>
+              <span class="status" [class]="d.health || 'unknown'" [matTooltip]="d.issues?.length ? issueTitle(d) : ''" matTooltipPosition="above" matTooltipClass="rugix-tip"><span class="dot"></span><span class="st-text">{{ d.health === 'healthy' ? 'Healthy' : d.health === 'warning' ? 'Warning' : d.health === 'error' ? 'Error' : d.health === 'offline' ? 'Offline' : '—' }}</span></span>
+            </td>
+            }
+            @if (col('os')) {
             <td class="nowrap c-os">{{ d.hardware.osVersion || '—' }}</td>
-            <td class="c-l3">
+            }
+            @if (col('group')) {
+            <td class="c-l3 c-group">
               <span class="groups" [class.mismatch]="d.commitPending" [matTooltip]="d.commitPending ? 'Active group ' + d.activeGroup + ', default group ' + d.defaultGroup + ' – commit pending' : ''" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ d.activeGroup || '—' }}@if (d.defaultGroup) { / {{ d.defaultGroup }} }</span>
             </td>
-            <td class="c-l2"><span [matTooltip]="d.target ? 'Targets ' + d.target : 'No target version for this channel'" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ channelOf(d) || '—' }}</span></td>
+            }
+            @if (col('channel')) {
+            <td class="c-l2 c-flow"><span [matTooltip]="d.target ? 'Targets ' + d.target : 'No target version for this channel'" matTooltipPosition="above" matTooltipClass="rugix-tip">{{ channelOf(d) || '—' }}</span></td>
+            }
+            @if (col('state')) {
             <td class="c-l2">
               <span class="chip" [class.ok]="d.stateStatus === 'active'" [class.err]="d.stateStatus === 'error'">{{ d.stateStatus || '—' }}</span>
             </td>
+            }
+            @if (col('api')) {
             <td class="c-l1">{{ d.apiVersion || '—' }}</td>
-            <td class="c-l1">
+            }
+            @if (col('job')) {
+            <td class="c-l1 c-job">
               @if (d.job && d.job.status !== 'unknown') {
                 <span class="jobline" [class.run]="isJobActive(d)" [class.ok]="d.job.status === 'succeeded'" [class.err]="d.job.status === 'failed'"
                       [matTooltip]="d.job.status + (d.job.failure ? ': ' + d.job.failure : '') + ' – ' + jt(d.job.title, d.job.kind)" matTooltipPosition="above" matTooltipClass="rugix-tip">
@@ -384,6 +427,7 @@
                 </span>
               } @else { — }
             </td>
+            }
             <td class="w-actions" (click)="$event.stopPropagation()">
               @if (busy.has(d.id)) {
                 <mat-spinner diameter="20"></mat-spinner>
@@ -409,7 +453,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="10" class="empty">{{ devices.length ? 'No devices match the current search or filters.' : 'No Rugix devices found. Add a device alias with the Rugix device type to the widget datasource.' }}</td></tr>
+          <tr><td [attr.colspan]="visibleColCount + 3" class="empty">{{ devices.length ? 'No devices match the current search or filters.' : 'No Rugix devices found. Add a device alias with the Rugix device type to the widget datasource.' }}</td></tr>
         }
       </tbody>
     </table>

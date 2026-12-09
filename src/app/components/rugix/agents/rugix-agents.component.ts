@@ -1636,9 +1636,67 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.pageIndex = 0;
   }
 
+  // ---- column selection of the device table
+  readonly tableColumns = [
+    {key: 'connection', label: 'Connection'}, {key: 'health', label: 'Health'}, {key: 'os', label: 'Edge OS'},
+    {key: 'group', label: 'Active / default'}, {key: 'channel', label: 'Release channel'}, {key: 'state', label: 'State'},
+    {key: 'api', label: 'Rugix API'}, {key: 'job', label: 'Last job'}
+  ];
+  private static readonly DEFAULT_COLUMNS = ['connection', 'health', 'job'];
+  private static readonly COLUMNS_STORAGE = 'rugix.deviceTable.columns';
+  visibleCols = new Set<string>(RugixAgentsComponent.loadColumns());
+
+  private static loadColumns(): string[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(RugixAgentsComponent.COLUMNS_STORAGE) || 'null');
+      if (Array.isArray(v)) {
+        return v.filter(k => typeof k === 'string');
+      }
+    } catch { /* storage unavailable or invalid */ }
+    return RugixAgentsComponent.DEFAULT_COLUMNS;
+  }
+
+  col(key: string): boolean {
+    return this.visibleCols.has(key);
+  }
+
+  get visibleColCount(): number {
+    return this.tableColumns.filter(c => this.visibleCols.has(c.key)).length;
+  }
+
+  get columnsCustomized(): boolean {
+    const def = RugixAgentsComponent.DEFAULT_COLUMNS;
+    return this.visibleCols.size !== def.length || def.some(k => !this.visibleCols.has(k));
+  }
+
+  toggleCol(key: string): void {
+    if (this.visibleCols.has(key)) {
+      this.visibleCols.delete(key);
+      if (this.sortKey === (key === 'connection' ? 'status' : key)) {
+        this.sortKey = 'name';
+        this.sortDir = 'asc';
+      }
+    } else {
+      this.visibleCols.add(key);
+    }
+    this.saveColumns();
+  }
+
+  resetCols(): void {
+    this.visibleCols = new Set(RugixAgentsComponent.DEFAULT_COLUMNS);
+    this.saveColumns();
+  }
+
+  private saveColumns(): void {
+    try {
+      localStorage.setItem(RugixAgentsComponent.COLUMNS_STORAGE, JSON.stringify([...this.visibleCols]));
+    } catch { /* storage unavailable */ }
+  }
+
   private sortValue(d: RugixDevice, key: string): string {
     switch (key) {
       case 'status': return d.active ? '1' : '0';
+      case 'health': return ({error: '0', warning: '1', offline: '2', healthy: '3'} as {[k: string]: string})[d.health || ''] || '4';
       case 'os': return d.hardware.osVersion || '';
       case 'group': return d.activeGroup || '';
       case 'channel': return this.channelOf(d) || '';
