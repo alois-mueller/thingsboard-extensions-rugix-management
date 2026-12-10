@@ -97,6 +97,11 @@ interface SystemActionInfo {
  *
  * Widget type: latest values. Datasource: device(s) with Rugix attributes (see README).
  */
+interface ChannelRollout {
+  name: string; target: string; isDefault: boolean; total: number;
+  current: number; updating: number; awaiting: number; unknown: number; offline: number; pct: number;
+}
+
 @Component({
   selector: 'tb-rugix-agents',
   templateUrl: './rugix-agents.component.html',
@@ -475,6 +480,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   overviewStatus: RugixDonutSegment[] = [];
   overviewOs: RugixDonutSegment[] = [];
   overviewJobs: RugixDonutSegment[] = [];
+  channelRollouts: ChannelRollout[] = [];
   overviewFirmware: RugixDonutSegment[] = [];
   alerts: FleetAlert[] = [];
   readonly alertLimit = 8;
@@ -664,6 +670,17 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       {key: 'failed', label: 'Failed', value: jobs.failed, color: ERR},
       {key: 'none', label: 'No job yet', value: jobs.none, color: OFF}
     ];
+    this.channelRollouts = this.channelNames.map(name => {
+      const list = this.channelDevices(name);
+      const current = list.filter(d => d.firmware === 'current').length;
+      const updating = list.filter(d => d.firmware === 'differs' && this.isJobActive(d)).length;
+      const awaiting = list.filter(d => d.firmware === 'differs').length - updating;
+      const unknown = list.length - current - updating - awaiting;
+      const offline = list.filter(d => !d.active).length;
+      const pct = list.length ? Math.round(current / list.length * 1000) / 10 : 0;
+      return {name, target: this.settings.channels[name] || '', isDefault: name === this.settings.defaultChannel,
+        total: list.length, current, updating, awaiting, unknown, offline, pct};
+    });
     const rank = (a: FleetAlert) => a.severity === 'error' ? 0 : 1;
     this.alerts = alerts.sort((a, b) => rank(a) - rank(b) || (b.ts || 0) - (a.ts || 0) || a.device.localeCompare(b.device));
   }
@@ -1159,6 +1176,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       const running = list.map(d => d.apps.find(a => a.name.toLowerCase() === app.toLowerCase())).filter((a): a is RugixApp => !!a);
       return {app, version, devices: running.length, onTarget: running.filter(a => sameVersion(a.version, version)).length};
     });
+  }
+
+  openChannelFromOverview(name: string): void {
+    this.setView('channels');
+    this.selectChannel(name);
   }
 
   openChannelDevice(d: RugixDevice): void {

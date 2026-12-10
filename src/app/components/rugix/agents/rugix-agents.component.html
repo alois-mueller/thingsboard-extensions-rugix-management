@@ -40,6 +40,38 @@
         <tb-rugix-donut [title]="'Firmware vs. channel'" [segments]="overviewFirmware" [clickable]="true" (segmentClick)="onFirmwareSegment($event)"></tb-rugix-donut>
         <tb-rugix-donut [title]="'Last job'" [segments]="overviewJobs"></tb-rugix-donut>
       </div>
+      <div class="rollout-card">
+        <div class="donut-title">Channel rollout <span class="alert-count">{{ channelRollouts.length }}</span></div>
+        @for (c of channelRollouts; track c.name) {
+          <div class="ro-row" (click)="openChannelFromOverview(c.name)" role="button" tabindex="0" (keydown.enter)="openChannelFromOverview(c.name)" (keydown.space)="$event.preventDefault(); openChannelFromOverview(c.name)">
+            <div class="ro-name">
+              <span class="ro-title">{{ c.name }}</span>
+              @if (c.isDefault) { <span class="ro-chip">Default</span> }
+              <div class="ro-sub">Target {{ c.target || 'not set' }} · {{ c.total }} {{ c.total === 1 ? 'device' : 'devices' }}</div>
+            </div>
+            <div class="ro-main">
+              <div class="ro-bar" role="img" [attr.aria-label]="c.name + ': ' + c.pct + '% up to date'">
+                @if (c.total) {
+                  <span class="seg done" [style.flex-grow]="c.current"></span>
+                  <span class="seg busy" [style.flex-grow]="c.updating"></span>
+                  <span class="seg wait" [style.flex-grow]="c.awaiting"></span>
+                  <span class="seg none" [style.flex-grow]="c.unknown"></span>
+                }
+              </div>
+              <div class="ro-legend">
+                <span class="lg"><i class="dot done"></i>{{ c.current }} up to date</span>
+                <span class="lg"><i class="dot busy"></i>{{ c.updating }} updating</span>
+                <span class="lg"><i class="dot wait"></i>{{ c.awaiting }} update available</span>
+                @if (c.unknown) { <span class="lg"><i class="dot none"></i>{{ c.unknown }} no target</span> }
+                @if (c.offline) { <span class="lg off"><mat-icon>cloud_off</mat-icon>{{ c.offline }} offline</span> }
+              </div>
+            </div>
+            <div class="ro-pct"><b>{{ c.pct }}%</b><span>up to date</span></div>
+          </div>
+        } @empty {
+          <div class="empty">No channels defined yet.</div>
+        }
+      </div>
       <div class="alerts-card">
         <div class="donut-title">Recent alerts <span class="alert-count">{{ alerts.length }}</span></div>
         @for (a of shownAlerts; track $index) {
