@@ -16,7 +16,7 @@ Six views in the top menu:
 
 | View | What it shows |
 |------|---------------|
-| **Overview** | Fleet donuts (device status, Edge OS versions, firmware vs. release channel, last job), recent alerts (offline, commit pending, failed jobs, state errors, security bypasses), Rugix logo, GitHub link and version badges |
+| **Overview** | summary tiles (online, firmware up to date, running jobs, alerts), a **channel rollout** card (per channel: up to date, updating, update available, offline, click opens the channel details), recent alerts (top 5, offline, commit pending, failed jobs, state errors, security bypasses), collapsible charts (device status, Edge OS versions, firmware vs. channel, last job), logo, GitHub link and version badges |
 | **Devices** | Sortable / searchable / paginated table (connection incl. online/offline since, Edge OS, active / default boot group, release channel, state, API, last job with live progress), health and connection filters, bulk *Upgrade Firmware* / *Install App*, details side panel |
 | **Updates** / **Apps** | The firmware updates and app bundles that can be installed: ThingsBoard OTA packages (type firmware / software) that point to an external bundle URL. Add, edit (replace) and remove them here; the *Upgrade Firmware* / *Install App* dialogs offer the same packages |
 | **Channels** | Release channels with target versions (dropdown of the firmware versions from *Updates*) and per-channel device counts (editable by tenant administrators) |

@@ -97,6 +97,11 @@ interface SystemActionInfo {
  *
  * Widget type: latest values. Datasource: device(s) with Rugix attributes (see README).
  */
+interface ChannelRollout {
+  name: string; target: string; isDefault: boolean; total: number;
+  current: number; updating: number; awaiting: number; unknown: number; offline: number; pct: number;
+}
+
 @Component({
   selector: 'tb-rugix-agents',
   templateUrl: './rugix-agents.component.html',
@@ -475,9 +480,10 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   overviewStatus: RugixDonutSegment[] = [];
   overviewOs: RugixDonutSegment[] = [];
   overviewJobs: RugixDonutSegment[] = [];
+  channelRollouts: ChannelRollout[] = [];
   overviewFirmware: RugixDonutSegment[] = [];
   alerts: FleetAlert[] = [];
-  readonly alertLimit = 8;
+  readonly alertLimit = 5;
   alertsExpanded = false;
 
   /** Online / offline / error / warning counts for the Devices toolbar. */
@@ -489,6 +495,23 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       if (d.health === 'error') { c.error++; } else if (d.health === 'warning') { c.warning++; } else if (d.health === 'healthy') { c.healthy++; }
     }
     return c;
+  }
+
+  // ---- overview summary tiles and collapsible charts
+  private static readonly CHARTS_KEY = 'rugix.overviewCharts';
+  chartsOpen = (() => { try { return localStorage.getItem(RugixAgentsComponent.CHARTS_KEY) === '1'; } catch { return false; } })();
+
+  toggleCharts(): void {
+    this.chartsOpen = !this.chartsOpen;
+    try { localStorage.setItem(RugixAgentsComponent.CHARTS_KEY, this.chartsOpen ? '1' : '0'); } catch { /* not persisted */ }
+  }
+
+  get kpiOnline(): number { return this.devices.filter(d => d.active).length; }
+  get kpiRunning(): number { return this.overviewJobs.find(j => j.key === 'running')?.value || 0; }
+  get kpiUpToDate(): number {
+    const known = this.overviewFirmware.filter(f => f.key !== 'unknown').reduce((a, f) => a + f.value, 0);
+    const cur = this.overviewFirmware.find(f => f.key === 'current')?.value || 0;
+    return known ? Math.round(cur / known * 100) : 0;
   }
 
   get shownAlerts(): FleetAlert[] {
@@ -664,6 +687,17 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       {key: 'failed', label: 'Failed', value: jobs.failed, color: ERR},
       {key: 'none', label: 'No job yet', value: jobs.none, color: OFF}
     ];
+    this.channelRollouts = this.channelNames.map(name => {
+      const list = this.channelDevices(name);
+      const current = list.filter(d => d.firmware === 'current').length;
+      const updating = list.filter(d => d.firmware === 'differs' && this.isJobActive(d)).length;
+      const awaiting = list.filter(d => d.firmware === 'differs').length - updating;
+      const unknown = list.length - current - updating - awaiting;
+      const offline = list.filter(d => !d.active).length;
+      const pct = list.length ? Math.round(current / list.length * 1000) / 10 : 0;
+      return {name, target: this.settings.channels[name] || '', isDefault: name === this.settings.defaultChannel,
+        total: list.length, current, updating, awaiting, unknown, offline, pct};
+    });
     const rank = (a: FleetAlert) => a.severity === 'error' ? 0 : 1;
     this.alerts = alerts.sort((a, b) => rank(a) - rank(b) || (b.ts || 0) - (a.ts || 0) || a.device.localeCompare(b.device));
   }
@@ -1159,6 +1193,11 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       const running = list.map(d => d.apps.find(a => a.name.toLowerCase() === app.toLowerCase())).filter((a): a is RugixApp => !!a);
       return {app, version, devices: running.length, onTarget: running.filter(a => sameVersion(a.version, version)).length};
     });
+  }
+
+  openChannelFromOverview(name: string): void {
+    this.setView('channels');
+    this.selectChannel(name);
   }
 
   openChannelDevice(d: RugixDevice): void {
