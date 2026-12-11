@@ -483,7 +483,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   channelRollouts: ChannelRollout[] = [];
   overviewFirmware: RugixDonutSegment[] = [];
   alerts: FleetAlert[] = [];
-  readonly alertLimit = 8;
+  readonly alertLimit = 5;
   alertsExpanded = false;
 
   /** Online / offline / error / warning counts for the Devices toolbar. */
@@ -495,6 +495,23 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       if (d.health === 'error') { c.error++; } else if (d.health === 'warning') { c.warning++; } else if (d.health === 'healthy') { c.healthy++; }
     }
     return c;
+  }
+
+  // ---- overview summary tiles and collapsible charts
+  private static readonly CHARTS_KEY = 'rugix.overviewCharts';
+  chartsOpen = (() => { try { return localStorage.getItem(RugixAgentsComponent.CHARTS_KEY) === '1'; } catch { return false; } })();
+
+  toggleCharts(): void {
+    this.chartsOpen = !this.chartsOpen;
+    try { localStorage.setItem(RugixAgentsComponent.CHARTS_KEY, this.chartsOpen ? '1' : '0'); } catch { /* not persisted */ }
+  }
+
+  get kpiOnline(): number { return this.devices.filter(d => d.active).length; }
+  get kpiRunning(): number { return this.overviewJobs.find(j => j.key === 'running')?.value || 0; }
+  get kpiUpToDate(): number {
+    const known = this.overviewFirmware.filter(f => f.key !== 'unknown').reduce((a, f) => a + f.value, 0);
+    const cur = this.overviewFirmware.find(f => f.key === 'current')?.value || 0;
+    return known ? Math.round(cur / known * 100) : 0;
   }
 
   get shownAlerts(): FleetAlert[] {

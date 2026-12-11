@@ -20,25 +20,24 @@
   @if (view === 'overview') {
     <div class="overview">
       <div class="overview-head intro">
-        <div class="intro-text">
-          <img class="brand-logo" [src]="brandLogo" alt="Alois Müller">
-          <div class="rugix-title">Fleet Overview</div>
-          <p>Monitor and manage your Rugix devices: connection, system health, firmware and app versions. Open <b>Devices</b> to upgrade firmware, install apps and reboot or commit a device, and <b>Jobs</b> to follow all running and finished operations.</p>
-          <p class="legal-note">Works with Rugix. Rugix is a trademark of Silitics GmbH; this extension is not affiliated with or endorsed by Silitics.</p>
-          <div class="intro-links">
-            <a class="rel-pill" href="https://github.com/rugix/rugix" target="_blank" rel="noopener noreferrer" aria-label="Rugix on GitHub"><span class="rel-name"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</span>
-            </a>
-            <a class="rel-pill" href="https://github.com/rugix/rugix/tags" target="_blank" rel="noopener noreferrer" title="Releases of rugix on GitHub"><span class="rel-name"><mat-icon>sell</mat-icon>rugix</span><img src="https://camo.githubusercontent.com/fb0b57fa193985a2ec355f61f22207224c196422c807c18789b9d6ee9af95a98/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f762f7461672f72756769782f72756769783f6c6162656c3d76657273696f6e" alt="rugix version" height="20"></a>
-            <a class="rel-pill" href="https://github.com/rugix/rugix-admin/tags" target="_blank" rel="noopener noreferrer" title="Releases of rugix-admin on GitHub"><span class="rel-name"><mat-icon>sell</mat-icon>rugix-admin</span><img src="https://camo.githubusercontent.com/1ed6eaa4a6ac5a308718d94117fc6ea9f3b5a8158c8807a4ce20e3810bb800a1/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f762f7461672f72756769782f72756769782d61646d696e3f6c6162656c3d76657273696f6e" alt="rugix-admin version" height="20"></a>
-          </div>
-        </div>
+        <img class="brand-logo" [src]="brandLogo" alt="Alois Müller">
+        <div class="rugix-title">Fleet Overview</div>
+        <span class="flex-1"></span>
         <button mat-icon-button type="button" (click)="refresh()" matTooltip="Refresh" aria-label="Refresh"><mat-icon>refresh</mat-icon></button>
       </div>
-      <div class="donuts">
-        <tb-rugix-donut [title]="'Device status'" [segments]="overviewStatus" [clickable]="true" (segmentClick)="onStatusSegment($event)"></tb-rugix-donut>
-        <tb-rugix-donut [title]="'Edge OS versions'" [segments]="overviewOs"></tb-rugix-donut>
-        <tb-rugix-donut [title]="'Firmware vs. channel'" [segments]="overviewFirmware" [clickable]="true" (segmentClick)="onFirmwareSegment($event)"></tb-rugix-donut>
-        <tb-rugix-donut [title]="'Last job'" [segments]="overviewJobs"></tb-rugix-donut>
+      <div class="ov-kpis">
+        <button type="button" class="ov-kpi" (click)="setView('devices')">
+          <span class="ov-kpi-val">{{ kpiOnline }}<small> / {{ devices.length }}</small></span><span class="ov-kpi-lbl">Devices online</span>
+        </button>
+        <button type="button" class="ov-kpi" (click)="setView('channels')">
+          <span class="ov-kpi-val">{{ kpiUpToDate }}<small> %</small></span><span class="ov-kpi-lbl">Firmware up to date</span>
+        </button>
+        <button type="button" class="ov-kpi" (click)="setView('jobs')">
+          <span class="ov-kpi-val">{{ kpiRunning }}</span><span class="ov-kpi-lbl">Jobs running</span>
+        </button>
+        <div class="ov-kpi static" [class.bad]="alerts.length">
+          <span class="ov-kpi-val">{{ alerts.length }}</span><span class="ov-kpi-lbl">Alerts</span>
+        </div>
       </div>
       <div class="rollout-card">
         <div class="donut-title">Channel rollout <span class="alert-count">{{ channelRollouts.length }}</span></div>
@@ -90,6 +89,29 @@
             {{ alertsExpanded ? 'Show less' : 'Show all ' + alerts.length }}
           </button>
         }
+      </div>
+      <div class="charts-section">
+        <button type="button" class="charts-toggle" (click)="toggleCharts()" [attr.aria-expanded]="chartsOpen">
+          <mat-icon>{{ chartsOpen ? 'expand_less' : 'expand_more' }}</mat-icon>Charts
+          <span class="charts-hint">status, Edge OS versions, firmware, last job</span>
+        </button>
+        @if (chartsOpen) {
+        <div class="donuts">
+          <tb-rugix-donut [title]="'Device status'" [segments]="overviewStatus" [clickable]="true" (segmentClick)="onStatusSegment($event)"></tb-rugix-donut>
+          <tb-rugix-donut [title]="'Edge OS versions'" [segments]="overviewOs"></tb-rugix-donut>
+          <tb-rugix-donut [title]="'Firmware vs. channel'" [segments]="overviewFirmware" [clickable]="true" (segmentClick)="onFirmwareSegment($event)"></tb-rugix-donut>
+          <tb-rugix-donut [title]="'Last job'" [segments]="overviewJobs"></tb-rugix-donut>
+        </div>
+        }
+      </div>
+      <div class="intro-foot">
+        <div class="intro-links">
+          <a class="rel-pill" href="https://github.com/rugix/rugix" target="_blank" rel="noopener noreferrer" aria-label="Rugix on GitHub"><span class="rel-name"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</span>
+          </a>
+          <a class="rel-pill" href="https://github.com/rugix/rugix/tags" target="_blank" rel="noopener noreferrer" title="Releases of rugix on GitHub"><span class="rel-name"><mat-icon>sell</mat-icon>rugix</span><img src="https://camo.githubusercontent.com/fb0b57fa193985a2ec355f61f22207224c196422c807c18789b9d6ee9af95a98/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f762f7461672f72756769782f72756769783f6c6162656c3d76657273696f6e" alt="rugix version" height="20"></a>
+          <a class="rel-pill" href="https://github.com/rugix/rugix-admin/tags" target="_blank" rel="noopener noreferrer" title="Releases of rugix-admin on GitHub"><span class="rel-name"><mat-icon>sell</mat-icon>rugix-admin</span><img src="https://camo.githubusercontent.com/1ed6eaa4a6ac5a308718d94117fc6ea9f3b5a8158c8807a4ce20e3810bb800a1/68747470733a2f2f696d672e736869656c64732e696f2f6769746875622f762f7461672f72756769782f72756769782d61646d696e3f6c6162656c3d76657273696f6e" alt="rugix-admin version" height="20"></a>
+        </div>
+        <p class="legal-note">Works with Rugix. Rugix is a trademark of Silitics GmbH; this extension is not affiliated with or endorsed by Silitics.</p>
       </div>
     </div>
   }
