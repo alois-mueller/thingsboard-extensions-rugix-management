@@ -88,20 +88,22 @@ export class RugixRpcService {
     }, {ignoreErrors: true} as any).pipe(map(response => parseAppInfo(response)));
   }
 
-  /** Current app list (`GET /api/apps` through the gateway RPC `getApps`). */
-  getApps(settings: RugixWidgetSettings, device: RugixDevice): Observable<RugixApp[]> {
+  /** Current app list (`GET /api/apps` through the gateway RPC `getApps`) together with the raw answer (for diagnostics). */
+  getApps(settings: RugixWidgetSettings, device: RugixDevice): Observable<{ apps: RugixApp[]; raw: string }> {
     if (!settings.rpc.getApps) {
       return throwError(() => new Error('RPC method "getApps" is not configured in the widget settings.'));
     }
     return this.deviceService.sendTwoWayRpcCommand(device.id, {
       method: settings.rpc.getApps, params: {}, timeout: settings.rpc.timeout
     }, {ignoreErrors: true} as any).pipe(map((response: any) => {
-      const body = parseJson<any>(response && typeof response === 'object' && 'result' in response ? response.result : response);
+      const answer = response && typeof response === 'object' && 'result' in response ? response.result : response;
+      const raw = typeof answer === 'string' ? answer : JSON.stringify(answer);
+      const body = parseJson<any>(answer);
       // an answer that is not an app list (error text, unreadable body) must not replace the list that is shown
       if (!Array.isArray(body) && !Array.isArray(body?.apps)) {
-        throw new Error('The answer of "' + settings.rpc.getApps + '" is not an app list: ' + String(typeof body === 'string' ? body : JSON.stringify(body)).slice(0, 120));
+        throw new Error('The answer of "' + settings.rpc.getApps + '" is not an app list: ' + String(raw).slice(0, 160));
       }
-      return parseApps(body);
+      return {apps: parseApps(body), raw};
     }));
   }
 
