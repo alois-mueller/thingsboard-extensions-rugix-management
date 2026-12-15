@@ -184,8 +184,20 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     this.appsRefreshing.add(d.id);
     this.appsRefreshError.delete(d.id);
     this.rpc.getApps(this.settings, d).pipe(takeUntil(this.destroy$)).subscribe({
-      next: apps => {
+      next: ({apps: answer, raw}) => {
         this.appsRefreshing.delete(d.id);
+        if (!answer.length && d.apps.length) {
+          // the answer names no app although the device reports some: do not drop them, show what the gateway said
+          this.appsRefreshError.set(d.id, 'The gateway returned an empty app list, the last known list is kept. Answer: ' + raw.slice(0, 160));
+          this.cd.markForCheck();
+          return;
+        }
+        // overlay the fresh values on the known app: an answer without status / orchestrator must not blank what is known
+        const apps = answer.map(a => {
+          const known = d.apps.find(k => k.name === a.name);
+          const fresh = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined && v !== null)) as unknown as RugixApp;
+          return {...known, ...fresh};
+        });
         this.appsOverride.set(d.id, {apps, until: Date.now() + 90000});
         d.apps = mergeApps(apps, d.componentList);
         this.openApps(d).forEach(a => this.loadAppInfo(d, a));
