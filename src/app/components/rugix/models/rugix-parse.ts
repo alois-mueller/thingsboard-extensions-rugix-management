@@ -43,7 +43,7 @@ export function parseJson<T = any>(value: any, fallback?: T): T {
  */
 export function parsePythonLiteral(text: string): any {
   const src = text.trim();
-  if (!/^[\[{]/.test(src)) {
+  if (!/^[[{]/.test(src)) {
     return undefined;
   }
   let i = 0;
