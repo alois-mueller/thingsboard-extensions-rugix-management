@@ -20,7 +20,7 @@ import {
   RugixSystemAction,
   RugixWidgetSettings
 } from '../models/rugix.models';
-import { parseAppInfo, parseApps, parseJobEvent, parseMachineStat, sanitizeAppTargets, uuidv4 } from '../models/rugix-parse';
+import { parseAppInfo, parseApps, parseJson, parseJobEvent, parseMachineStat, sanitizeAppTargets, uuidv4 } from '../models/rugix-parse';
 
 interface AppTargets { [channel: string]: { [app: string]: string } }
 
@@ -95,7 +95,14 @@ export class RugixRpcService {
     }
     return this.deviceService.sendTwoWayRpcCommand(device.id, {
       method: settings.rpc.getApps, params: {}, timeout: settings.rpc.timeout
-    }, {ignoreErrors: true} as any).pipe(map((response: any) => parseApps(response && typeof response === 'object' && 'result' in response ? response.result : response)));
+    }, {ignoreErrors: true} as any).pipe(map((response: any) => {
+      const body = parseJson<any>(response && typeof response === 'object' && 'result' in response ? response.result : response);
+      // an answer that is not an app list (error text, unreadable body) must not replace the list that is shown
+      if (!Array.isArray(body) && !Array.isArray(body?.apps)) {
+        throw new Error('The answer of "' + settings.rpc.getApps + '" is not an app list: ' + String(typeof body === 'string' ? body : JSON.stringify(body)).slice(0, 120));
+      }
+      return parseApps(body);
+    }));
   }
 
   appsGarbageCollect(settings: RugixWidgetSettings, device: RugixDevice, keep?: number): Observable<RugixJobHandle> {
