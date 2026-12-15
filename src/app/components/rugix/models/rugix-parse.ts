@@ -29,10 +29,91 @@ export function parseJson<T = any>(value: any, fallback?: T): T {
     try {
       return JSON.parse(value) as T;
     } catch {
-      return value as unknown as T;
+      // a gateway RPC without `responseValueExpression` returns the body as Python text: {'apps': [{'name': 'x', 'status': None}]}
+      const py = parsePythonLiteral(value);
+      return (py !== undefined ? py : value) as unknown as T;
     }
   }
   return value as T;
+}
+
+/**
+ * Parse a Python literal (`str()` of dicts, lists, strings, numbers, True / False / None) as the ThingsBoard IoT Gateway hands out
+ * response bodies it did not convert to JSON. Returns `undefined` when the text is not such a literal.
+ */
+export function parsePythonLiteral(text: string): any {
+  const src = text.trim();
+  if (!/^[[{]/.test(src)) {
+    return undefined;
+  }
+  let i = 0;
+  const fail = (): never => { throw new Error('not a python literal'); };
+  const ws = () => { while (i < src.length && /\s/.test(src[i])) { i++; } };
+  const str = (): string => {
+    const q = src[i++];
+    let out = '';
+    while (i < src.length && src[i] !== q) {
+      if (src[i] === '\\') {
+        const n = src[++i];
+        if (n === 'n') { out += '\n'; } else if (n === 't') { out += '\t'; } else if (n === 'r') { out += '\r'; }
+        else if (n === 'x') { out += String.fromCharCode(parseInt(src.substr(i + 1, 2), 16)); i += 2; }
+        else if (n === 'u') { out += String.fromCharCode(parseInt(src.substr(i + 1, 4), 16)); i += 4; }
+        else { out += n; }
+        i++;
+      } else {
+        out += src[i++];
+      }
+    }
+    if (src[i] !== q) { fail(); }
+    i++;
+    return out;
+  };
+  const value = (): any => {
+    ws();
+    const c = src[i];
+    if (c === '{') {
+      i++;
+      const obj: any = {};
+      ws();
+      while (src[i] !== '}') {
+        const k = value();
+        ws();
+        if (src[i++] !== ':') { fail(); }
+        obj[String(k)] = value();
+        ws();
+        if (src[i] === ',') { i++; ws(); } else if (src[i] !== '}') { fail(); }
+      }
+      i++;
+      return obj;
+    }
+    if (c === '[' || c === '(') {
+      const end = c === '[' ? ']' : ')';
+      i++;
+      const arr: any[] = [];
+      ws();
+      while (src[i] !== end) {
+        arr.push(value());
+        ws();
+        if (src[i] === ',') { i++; ws(); } else if (src[i] !== end) { fail(); }
+      }
+      i++;
+      return arr;
+    }
+    if (c === "'" || c === '"') {
+      return str();
+    }
+    const m = /^(True|False|None|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(src.slice(i));
+    if (!m) { fail(); }
+    i += m[0].length;
+    return m[0] === 'True' ? true : m[0] === 'False' ? false : m[0] === 'None' ? null : Number(m[0]);
+  };
+  try {
+    const result = value();
+    ws();
+    return i === src.length ? result : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function toBoolean(value: any): boolean {
