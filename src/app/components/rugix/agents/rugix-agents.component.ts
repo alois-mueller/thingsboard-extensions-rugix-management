@@ -380,14 +380,14 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   private verifyTimers = new Map<string, any>();
   private streamRestarts = new Map<string, { n: number; at: number }>();
 
-  /** Silence of a running job (no event) after which the gateway is asked for the event stream again, and the longest pause between asks. */
-  private static readonly STREAM_SILENCE_MS = 20000;
-  private static readonly STREAM_RETRY_MAX_MS = 60000;
+  /** Silence of a running job (no event) after which the gateway is asked for the event stream again; every further ask waits this much longer. */
+  private static readonly STREAM_SILENCE_MS = 60000;
+  private static readonly STREAM_RETRY_STEP_MS = 30000;
 
   /**
    * The event stream lives in the memory of the IoT Gateway: a rebooting device or a gateway that updates itself drops it without
    * any sign (the gateway is not necessarily marked inactive). So a running job that stays silent is simply subscribed again, with a
-   * growing pause (20 s, 40 s, 60 s, ...) until events flow or the job ends. The request is safe to repeat; while the gateway is
+   * growing pause (60 s, 90 s, 120 s, ...) until events flow or the job ends. The request is safe to repeat; while the gateway is
    * away it fails and the next try follows. A rebooting device is only asked once it answers again.
    */
   private resubscribeStream(d: RugixDevice, job: RugixJobState): void {
@@ -395,7 +395,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
     if (job.ts > r.at) {
       r.n = 0; // events arrived after the last request: the stream is alive
     }
-    const pause = Math.min(RugixAgentsComponent.STREAM_SILENCE_MS * (r.n + 1), RugixAgentsComponent.STREAM_RETRY_MAX_MS);
+    const pause = RugixAgentsComponent.STREAM_SILENCE_MS + RugixAgentsComponent.STREAM_RETRY_STEP_MS * r.n;
     const silent = Date.now() - Math.max(job.ts, r.at);
     if (silent < pause || (isRebootJob(job) && !d.active)) {
       this.streamRestarts.set(job.id, r);
