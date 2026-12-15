@@ -380,6 +380,31 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
   private verifyTimers = new Map<string, any>();
   private streamRestarts = new Map<string, { n: number; at: number }>();
 
+  /** Silence of a running job (no event) after which the gateway is asked for the event stream again, and the longest pause between asks. */
+  private static readonly STREAM_SILENCE_MS = 20000;
+  private static readonly STREAM_RETRY_MAX_MS = 60000;
+
+  /**
+   * The event stream lives in the memory of the IoT Gateway: a rebooting device or a gateway that updates itself drops it without
+   * any sign (the gateway is not necessarily marked inactive). So a running job that stays silent is simply subscribed again, with a
+   * growing pause (20 s, 40 s, 60 s, ...) until events flow or the job ends. The request is safe to repeat; while the gateway is
+   * away it fails and the next try follows. A rebooting device is only asked once it answers again.
+   */
+  private resubscribeStream(d: RugixDevice, job: RugixJobState): void {
+    const r = this.streamRestarts.get(job.id) || {n: 0, at: 0};
+    if (job.ts > r.at) {
+      r.n = 0; // events arrived after the last request: the stream is alive
+    }
+    const pause = Math.min(RugixAgentsComponent.STREAM_SILENCE_MS * (r.n + 1), RugixAgentsComponent.STREAM_RETRY_MAX_MS);
+    const silent = Date.now() - Math.max(job.ts, r.at);
+    if (silent < pause || (isRebootJob(job) && !d.active)) {
+      this.streamRestarts.set(job.id, r);
+      return;
+    }
+    this.streamRestarts.set(job.id, {n: r.n + 1, at: Date.now()});
+    this.rpc.startJobStream(this.settings, d, job.id).pipe(takeUntil(this.destroy$)).subscribe({error: () => undefined});
+  }
+
   private trackJob(d: RugixDevice): void {
     const ev = d.lastJobEvent;
     let st = this.jobStates.get(d.id);
@@ -443,12 +468,7 @@ export class RugixAgentsComponent implements OnInit, OnDestroy {
       }
       const now = this.jobStates.get(deviceId);
       if (now && !isTerminalStatus(now.status) && this.isJobActive(d)) {
-        // a rebooting device drops the event stream; ask the gateway for the job's events again once the device answers
-        const r = this.streamRestarts.get(now.id) || {n: 0, at: 0};
-        if (isRebootJob(now) && d.active && Date.now() - now.ts > 8000 && r.n < 4 && Date.now() - r.at > 25000) {
-          this.streamRestarts.set(now.id, {n: r.n + 1, at: Date.now()});
-          this.rpc.startJobStream(this.settings, d, now.id).pipe(takeUntil(this.destroy$)).subscribe({error: () => undefined});
-        }
+        this.resubscribeStream(d, now);
         this.scheduleVerify(deviceId, 8000);
       }
     });
