@@ -163,9 +163,27 @@ export function parseAppInfo(value: any): RugixAppInfo {
   };
 }
 
+/** Peel the `result` / `value` wrappers of an RPC answer (`{result: {value: {apps: [...]}}}`) until the payload shows up. */
+export function unwrapRpc(value: any, hasPayload: (v: any) => boolean): any {
+  let v = parseJson<any>(value);
+  for (let depth = 0; depth < 4 && v && typeof v === 'object' && !Array.isArray(v) && !hasPayload(v); depth++) {
+    const next = v.result !== undefined ? v.result : v.value;
+    if (next === undefined) {
+      break;
+    }
+    v = parseJson<any>(next);
+  }
+  return v;
+}
+
+/** The app list of a `GET /api/apps` answer: array, `{apps: [...]}` or the same inside `result` / `value` wrappers. */
+export function appsPayload(value: any): any[] | undefined {
+  const v = unwrapRpc(value, x => Array.isArray(x.apps));
+  return Array.isArray(v) ? v : Array.isArray(v?.apps) ? v.apps : undefined;
+}
+
 export function parseApps(value: any): RugixApp[] {
-  const parsed = parseJson<any>(value, []);
-  const list = Array.isArray(parsed) ? parsed : (parsed?.apps ?? []);
+  const list = appsPayload(value) ?? [];
   return list.map((a: any) => ({
     name: a.name,
     status: a.status,
